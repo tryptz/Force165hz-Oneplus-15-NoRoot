@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.1.5
+
+### Fixed
+
+- **Lock screen back at 60 Hz after clearing Recents** (issue #42). The
+  lock screen and Always-On display only stayed at 120 Hz while the app was
+  open. ColorOS closes apps you clear from Recents, the watchdog with them,
+  and the phone drops the 120 Hz hold when the app is gone. Nothing rootless
+  can stop that, so Settings now has a **Keep running in the background**
+  row: tap it to run the app without battery optimization. It also says to
+  lock the app in Recents, which is what keeps ColorOS from closing it. The
+  same steps are in Help and the README.
+
+### Added
+
+- **Why the app last closed**, in the Live log. When the watchdog starts it
+  logs a `last run ended` line (Android 11 and up), and a line when it is
+  swiped out of Recents, so a shared log shows whether the system closed it.
+
 ## 1.1.4
 
 ### Added
