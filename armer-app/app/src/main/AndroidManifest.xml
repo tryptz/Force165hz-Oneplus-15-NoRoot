@@ -8,6 +8,11 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Issue #42: lets Settings ask, with the system's own dialog, to run
+         without battery optimization, so the watchdog and the lock-screen
+         vote are not closed in the background. Nothing is granted until the
+         user says yes there. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
     <!-- Names the app on screen, so the pass can vote it last and park only
          it. A special access: the user grants it under Usage access, or
          adb shell appops set tf.arm165 GET_USAGE_STATS allow -->

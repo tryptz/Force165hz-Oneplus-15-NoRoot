@@ -1017,6 +1017,21 @@ class ArmWatchService : Service() {
         startForeground(NOTIFY_ID, buildNotification())
         handler.postDelayed(tick, 3000)
         Log.i("Arm165", "watchdog started")
+        // Issue #42: on ColorOS clearing Recents can end this process, and
+        // the lock-screen vote with it. Say how the last run ended, so a
+        // shared log shows whether the system closed the app.
+        worker.execute { KeepAlive.lastExit(this)?.let { Log.i(TAG, "last run ended $it") } }
+    }
+
+    /**
+     * Swiped out of Recents. AOSP keeps a foreground service running past
+     * this; ColorOS may kill the process right after, in which case the next
+     * start logs why ([KeepAlive.lastExit]).
+     */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        Log.i(TAG, "removed from Recents; holding on unless the system closes the app" +
+            if (KeepAlive.exempt(this)) "" else " (battery optimization is on)")
+        super.onTaskRemoved(rootIntent)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {

@@ -173,7 +173,7 @@
     <string name="help_start_body">1. 在顶部选择速率。185 Hz 需要一加 16；在其他手机上以 165 运行。\n2. 点按应用即以该速率武装。再点一次解除武装。\n3. 点按某一行的速率标签，可为该应用单独指定速率。\n\n全部武装会武装所有应用，重新武装会重发已保存的应用，清除会解除全部武装。你的选择在重启后仍然保留。</string>
 
     <string name="help_lock_title">流畅的锁屏和相机</string>
-    <string name="help_lock_body">把手机设为“标准”（设置 › 显示 › 屏幕刷新率），然后在本应用设置中开启“锁屏和相机 120 Hz”。已武装的应用保持各自的速率，锁屏、熄屏动画和相机以 120 Hz 运行。</string>
+    <string name="help_lock_body">把手机设为“标准”（设置 › 显示 › 屏幕刷新率），然后在本应用设置中开启“锁屏和相机 120 Hz”。已武装的应用保持各自的速率，锁屏、熄屏动画和相机以 120 Hz 运行。\n\n本应用需要保持运行。如果清除最近任务后锁屏回到 60 Hz，说明 ColorOS 关闭了本应用。请在最近任务中锁定 165 Armer（打开最近任务，点按其卡片上的 ⋮ 菜单或长按卡片，选择锁定），并在设置中开启“保持后台运行”。</string>
 
     <string name="help_usage_title">使用情况访问权限</string>
     <string name="help_usage_body">让本应用知道屏幕上有哪些应用。相机 120 Hz、分屏和浮窗保持武装速率，以及武装超过八个应用（例如全部武装）时需要它。它只读取最近打开的是哪些应用。
@@ -188,7 +188,7 @@ adb shell appops set tf.arm165 GET_USAGE_STATS allow</string>
     <string name="help_check_body">开发者选项 › 显示刷新率可实时显示。设置里的流畅度测试用移动方块显示速率。武装本应用是快速自检：如果它自己的画面到不了该速率，就是没有投票落地。</string>
 
     <string name="help_trouble_title">如果不再生效</string>
-    <string name="help_trouble_body">设置 › 实时日志显示本应用在做什么，分享日志可随错误报告发送。日志里出现 SecurityException 通常表示系统更新封掉了本应用使用的接口。系统界面一行在当前系统上无效，全部武装会跳过它。</string>
+    <string name="help_trouble_body">设置 › 实时日志显示本应用在做什么，分享日志可随错误报告发送。日志里出现 SecurityException 通常表示系统更新封掉了本应用使用的接口。系统界面一行在当前系统上无效，全部武装会跳过它。\n\n如果某个功能只在应用打开时生效，说明 ColorOS 在后台关闭了本应用：见上方“流畅的锁屏和相机”。日志里的“last run ended”一行会说明本应用上次是怎么关闭的。</string>
 
 
     <!-- games page -->
@@ -234,7 +234,11 @@ adb shell appops set tf.arm165 GET_USAGE_STATS allow</string>
     <!-- 锁屏 120 Hz (issue #26) -->
     <string name="lock120_title">锁屏和相机 120 Hz</string>
     <string name="lock120_sub_off">用于手机刷新率设为“标准”时：下拉栏和切换应用跟随已武装的刷新率，但锁屏、熄屏动画（进入息屏显示）和相机的按钮会降到 60 Hz。此功能让它们保持 120 Hz。无需 adb；相机需要使用情况访问权限。</string>
-    <string name="lock120_sub_on">已开启。从屏幕开始熄灭起、手机锁定时以及相机打开时，屏幕保持 120 Hz，解锁或离开相机后立即释放。</string>
+    <string name="lock120_sub_on">已开启。从屏幕开始熄灭起、手机锁定时以及相机打开时，屏幕保持 120 Hz，解锁或离开相机后立即释放。本应用需要保持运行：见下一行。</string>
     <string name="lock120_sub_no_usage">锁屏已开启。相机需要使用情况访问权限才能被识别：点按上方的“使用情况访问权限”一行授予。</string>
+    <string name="background_title">保持后台运行</string>
+    <string name="background_sub_off">未开启。ColorOS 可能在后台关闭本应用，之后锁屏和相机会回到 60 Hz，已武装的应用也不再被保持。点按以允许本应用不受电池优化限制。另外请在最近任务中锁定本应用：ColorOS 会关闭从那里清除的应用。</string>
+    <string name="background_sub_on">已开启：本应用不受电池优化限制。另外请在最近任务中锁定本应用，因为 ColorOS 仍会关闭从那里清除的应用。点按打开应用信息页。</string>
+    <string name="background_no_screen">此系统上没有电池设置页面。请打开本应用的应用信息，进入耗电管理，允许后台行为。</string>
     <string name="lock120_sub_not_standard">需将手机刷新率设为“标准”（设置 › 显示 › 屏幕刷新率）。设为“高”时锁屏和相机已经是 120 Hz，但下拉栏和切换应用会被限制在 120 Hz。</string>
 </resources>

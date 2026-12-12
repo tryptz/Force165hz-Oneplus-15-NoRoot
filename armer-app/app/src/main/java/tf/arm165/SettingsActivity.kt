@@ -59,6 +59,10 @@ class SettingsActivity : Activity() {
 
         findViewById<View>(R.id.row_lock120).setOnClickListener { tapLock120() }
 
+        // Like usage access: asked for, not granted, here. onResume re-reads
+        // it, which is how the switch follows the answer.
+        findViewById<View>(R.id.row_background).setOnClickListener { KeepAlive.ask(this) }
+
         findViewById<View>(R.id.row_language).setOnClickListener { pickLanguage() }
         findViewById<TextView>(R.id.language_sub).text = AppLanguage.label(this, AppLanguage.current(this))
 
@@ -76,6 +80,21 @@ class SettingsActivity : Activity() {
         syncUsageRow()
         syncBindingRow()
         syncLock120Row()
+        syncBackgroundRow()
+    }
+
+    /**
+     * Issue #42: the watchdog, and the lock-screen vote with it, only work
+     * while this process lives. The switch is battery optimization, the one
+     * part an app can ask for; locking the app in Recents is the user's, so
+     * the row says it either way.
+     */
+    private fun syncBackgroundRow() {
+        val exempt = KeepAlive.exempt(this)
+        findViewById<RateSwitch>(R.id.background_switch).setChecked(exempt, animate = false)
+        findViewById<TextView>(R.id.background_sub).setText(
+            if (exempt) R.string.background_sub_on else R.string.background_sub_off
+        )
     }
 
     /**

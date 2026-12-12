@@ -83,6 +83,11 @@ You can have both. No adb needed:
 3. In 165 Armer, open **Settings** and turn on **Lock screen and camera at
    120 Hz**. For the camera, also turn on **Usage access** (the row above it),
    so the app can see when the camera is open.
+4. Keep 165 Armer running. ColorOS closes apps you clear from Recents, and
+   while the app is closed the lock screen is back at 60 Hz. Lock it in
+   Recents (open Recents, tap the ⋮ menu on its card or long-press it, and
+   choose **Lock**), and in 165 Armer's **Settings** turn on **Keep running in
+   the background**.
 
 <p align="center">
   <img src="screenshot-standard.png" width="320" alt="ColorOS Screen refresh rate set to Standard, with the 165 Hz counter showing">
@@ -98,7 +103,8 @@ phone is locked, and while the camera is on screen, the app holds a 120 Hz vote 
 needs no permission. That vote outranks the 60 Hz that Standard gives the lock
 screen and the camera. The app releases it when you unlock or leave the
 camera, so your armed apps are not capped. If the app is killed,
-the phone drops the vote by itself. Details are in
+the phone drops the vote by itself, which is also why it only works while
+the app is running (step 4). Details are in
 [`tool/tx-tables.md`](tool/tx-tables.md).
 
 ## Notes
@@ -109,6 +115,9 @@ the phone drops the vote by itself. Details are in
   menus follow the refresh rate.
 - An OxygenOS update can close the interface this app uses.
 - If an app stays pinned after disarming, reboot.
+- If something only works while the app is open, ColorOS is closing it in
+  the background: see step 4 above. **Settings → Live log** has a
+  `last run ended` line that says how the app last closed.
 
 ## How it works
 
