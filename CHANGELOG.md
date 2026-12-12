@@ -12,6 +12,17 @@
   row: tap it to run the app without battery optimization. It also says to
   lock the app in Recents, which is what keeps ColorOS from closing it. The
   same steps are in Help and the README.
+- **Lock screen sometimes at 60 Hz** (issue #45). With **Lock screen and
+  camera at 120 Hz** on, the lock screen still came up at 60 Hz now and
+  then. The phone keeps a single screen-wide rate request, and since 1.1.4
+  two features used it: the lock screen and camera, and split view. When the
+  screen went off, split view let go of the request, and that took the lock
+  screen's 120 Hz out with it. It did not take a real split: leaving an app
+  for the home screen counts as two apps on screen for a moment. Both now
+  share one request, with the lock screen and camera first, so neither can
+  remove the other's. The camera closing could drop a split's rate the same
+  way, and no longer does. The 120 Hz request is also sent again each time
+  the screen comes on locked, in case the system replaced it meanwhile.
 
 ### Added
 

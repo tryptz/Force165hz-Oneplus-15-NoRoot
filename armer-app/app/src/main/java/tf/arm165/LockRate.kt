@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.content.Context
 import android.hardware.display.DisplayManager
-import android.os.Binder
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
@@ -36,8 +35,13 @@ import java.util.concurrent.Executors
  * to be seen ([Foreground]); without it that half simply never holds. The
  * vote outranks every armed app as well, so it is taken back the moment
  * neither reason stands, checked every second while it is held, and the
- * vendor drops it by itself if this process dies, because [token] is linked
- * to its death.
+ * vendor drops it by itself if this process dies.
+ *
+ * The vendor has one such vote, not one per caller, and a split screen wants
+ * it too ([MultiWindowRate]). So this does not send its own: it tells
+ * [DisplayVote] when it needs 120, and that sends one vote for both. Sending
+ * two let either one's release take the other's out, which was the lock
+ * screen at 60 Hz some of the time (issue #45).
  *
  * The screen going off (issue #31) needs the hold sooner than SCREEN_OFF.
  * That broadcast comes once the panel is already off, so the animation into
@@ -67,9 +71,6 @@ object LockRate {
 
     /** How soon the camera's buttons get 120 after it opens. */
     private const val CAMERA_POLL_MS = 500L
-
-    /** The vote's identity: the vendor unlinks it when this process dies. */
-    private val token = Binder()
 
     /** Binder calls stay off the main thread and in order. */
     private val worker = Executors.newSingleThreadExecutor()
@@ -171,7 +172,18 @@ object LockRate {
         val km = context.getSystemService(KeyguardManager::class.java)
         locked = enabled(context) && km?.isKeyguardLocked == true
         if (!enabled(context) || locked) camera = false
+        val since = held
         apply()
+        // Held since the screen went off, and the lock screen is about to
+        // show on it. The vendor's own thermal and MEMC paths write the same
+        // vote, so it may not be there any more: send it once more (#45).
+        if (since && held && locked) {
+            worker.execute {
+                val ok = DisplayVote.again()
+                Log.i(TAG, "lock120: screen on and locked, ${RateLock.hz(LOCK_RATE)} Hz sent again" +
+                    if (ok) "" else " (the vendor did not take the vote)")
+            }
+        }
     }
 
     /** Everything off: the service is going, and nothing will hear the unlock. */
@@ -199,11 +211,11 @@ object LockRate {
         val why = if (locked) "locked" else "camera on screen"
         worker.execute {
             if (want) {
-                val ok = synchronized(RateLock) { RateLock.holdDisplayRate(LOCK_RATE, token) }
+                val ok = DisplayVote.lock(LOCK_RATE)
                 Log.i(TAG, "lock120: $why, holding ${RateLock.hz(LOCK_RATE)} Hz" +
                     if (ok) "" else " (the vendor did not take the vote)")
             } else {
-                synchronized(RateLock) { RateLock.releaseDisplayRate(token) }
+                DisplayVote.lock(RateLock.RATE_NONE)
                 Log.i(TAG, "lock120: vote released")
             }
         }

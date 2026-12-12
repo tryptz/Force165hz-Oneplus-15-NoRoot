@@ -665,6 +665,12 @@ object RateLock {
      * the lock: [releaseDisplayRate] takes it back, and the vendor drops it by
      * itself if this process dies, because [token] is linked to its death.
      *
+     * One slot means one for everybody: the vendor keys the vote by its
+     * priority alone, so a second hold replaces the first and a release
+     * empties the slot whichever token comes with it. Only [DisplayVote]
+     * calls this, so the lock screen and a split screen cannot take each
+     * other's vote out (issue #45).
+     *
      * On a build with the MEMC game, FRC or AI-SR display feature the call is
      * handed to the MEMC chip's feedback instead and votes nothing.
      */

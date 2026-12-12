@@ -1,7 +1,6 @@
 package tf.arm165
 
 import android.content.Context
-import android.os.Binder
 import android.util.Log
 
 /**
@@ -21,18 +20,18 @@ import android.util.Log
  *
  * The vote names no package, so it also keeps the panel from idling while it
  * is held. That is the price of the fix, and why it lasts only as long as the
- * split. The vendor drops it by itself if this process dies, because [token]
- * is linked to its death.
+ * split.
+ *
+ * The vendor has one such vote, not one per caller, and the lock screen wants
+ * it too. So this does not send its own: it tells [DisplayVote] what the
+ * split calls for, and that sends one vote for both (issue #45).
  *
  * Called from the watchdog's worker, inside synchronized(RateLock).
  */
 object MultiWindowRate {
     private const val TAG = "Arm165"
 
-    /** Not [LockRate]'s token: each vote is withdrawn by its own. */
-    private val token = Binder()
-
-    /** The rateId held, or [RateLock.RATE_NONE]. */
+    /** The rateId asked for, or [RateLock.RATE_NONE]. */
     @Volatile
     private var heldRate = RateLock.RATE_NONE
 
@@ -48,17 +47,21 @@ object MultiWindowRate {
             release()
             return
         }
-        val ok = RateLock.holdDisplayRate(want, token)
+        val ok = DisplayVote.split(want)
         heldRate = want
         Log.i(TAG, "multiwindow165: ${onScreen.size} apps on screen (${onScreen.joinToString()}), " +
-            "holding ${RateLock.hz(want)} Hz" + if (ok) "" else " (the vendor did not take the vote)")
+            "holding ${RateLock.hz(want)} Hz" + when {
+                !ok -> " (the vendor did not take the vote)"
+                DisplayVote.lockFirst -> " once the lock screen and camera vote is let go"
+                else -> ""
+            })
     }
 
     /** Screen off, or the watchdog going: nothing is split any more. */
     fun release() {
         if (heldRate == RateLock.RATE_NONE) return
         heldRate = RateLock.RATE_NONE
-        RateLock.releaseDisplayRate(token)
+        DisplayVote.split(RateLock.RATE_NONE)
         Log.i(TAG, "multiwindow165: vote released")
     }
 }
