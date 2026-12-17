@@ -56,7 +56,8 @@ class ArmWatchService : Service() {
     /** Binder calls stay off the main thread, and one tick cannot overlap the next. */
     private val worker = Executors.newSingleThreadExecutor()
     private var prefs: android.content.SharedPreferences? = null
-    private var screenOn = true
+    @Volatile private var screenOn = true
+    @Volatile private var screenEpoch = 0L
 
     /** Armed packages whose vote is currently parked at the idle rate. */
     private val parked = HashSet<String>()
@@ -261,8 +262,18 @@ class ArmWatchService : Service() {
      * can mutate the armed set holds the [RateLock] the disarm path takes, so
      * an app being released mid-tick cannot be pinned straight back.
      */
+    private fun effectiveArmed(): Map<String, Int> {
+        val saved = prefs ?: return emptyMap()
+        val armed = ArmedStore.read(saved)
+        val camera = LockRate.cameraSetting(saved)
+        if (camera != 0) armed.entries.forEach {
+            if (CameraFocus.matches(it.key)) it.setValue(camera)
+        }
+        return armed
+    }
+
     private fun tickOnce(): Long {
-        val armedNow = prefs?.let { ArmedStore.read(it) }.orEmpty()
+        val armedNow = effectiveArmed()
 
         // The armed set can change under us (disarm, re-arm, rate change) while
         // this service keeps running. Park/quiet state for a package that is no
@@ -282,7 +293,11 @@ class ArmWatchService : Service() {
 
         // Two apps on screen at once: the vendor's multi-window rate wins over
         // every app's vote, so a display-wide one holds the armed rate instead.
-        MultiWindowRate.update(this, armedNow)
+        val epoch = screenEpoch
+        val split = MultiWindowRate.target(this, armedNow)
+        handler.post {
+            if (epoch == screenEpoch && screenOn) LockRate.onSplit(split)
+        }
 
 
         // Switching INTO an armed app is the user asking for its rate now: a
@@ -502,7 +517,7 @@ class ArmWatchService : Service() {
                 // track). Deciding by the vendor's game list and the package's
                 // own category is the one signal that does not depend on a
                 // probe answering.
-                if (isGame(pkg)) return@forEach
+                if (isGame(pkg) || CameraFocus.matches(pkg)) return@forEach
                 if (now < (parkBlockedUntilNs[pkg] ?: 0L)) return@forEach
                 val n = (lowTicks[pkg] ?: 0) + 1
                 lowTicks[pkg] = n
@@ -654,26 +669,9 @@ class ArmWatchService : Service() {
         }
     }
 
-    /**
-     * The armed package we believe is on screen: the only one whose vote a
-     * game engine can overwrite, and the one that must own the last write of
-     * every pass.
-     *
-     * oiface names the game its daemon currently considers foreground, and
-     * that is all there is. Nothing else a rootless app can call names the
-     * foreground app, so for an app the daemon does not track the answer is
-     * "don't know": the last answer stands for [FOCUS_MEMORY_NS] so a
-     * momentary null does not reorder the sweep, and after that the pass
-     * simply has no focus. Votes still go out, just without a package to end
-     * on.
-     */
+    /** A camera identity is valid only while the activity is actually on top. */
     private fun focus(armedNow: Map<String, Int>): String? {
-        // The game daemon first: it is a binder call away and names a game
-        // the instant one is on screen. It also names nothing else — every
-        // app it does not track, which is most of them and plenty of games,
-        // came back null, and a pass with no focus cannot aim. Usage access
-        // answers for anything.
-        val onScreen = Oiface.currentGamePackage() ?: Foreground.current(this)
+        val onScreen = CameraFocus.resolve(Foreground.current(this), Oiface.currentGamePackage())
         if (onScreen == null && !warnedNoFocusSignal && armedNow.size > FULL_SWEEP_MAX &&
             !Foreground.hasAccess(this)
         ) {
@@ -702,7 +700,7 @@ class ArmWatchService : Service() {
             return onScreen
         }
         val remembered = focusPkg
-        if (remembered != null && remembered in armedNow &&
+        if (remembered != null && !CameraFocus.matches(remembered) && remembered in armedNow &&
             System.nanoTime() - focusSeenNs < FOCUS_MEMORY_NS
         ) {
             return remembered
@@ -848,7 +846,7 @@ class ArmWatchService : Service() {
     private fun syncGameList(armedNow: Map<String, Int>, focus: String?) {
         if (!Oiface.isReachable()) return
 
-        val stale = registered.filter { it !in armedNow }
+        val stale = registered.filter { it !in armedNow || CameraFocus.matches(it) }
         if (stale.isNotEmpty()) {
             stale.forEach { pkg ->
                 Oiface.unregisterGame(pkg)
@@ -864,7 +862,7 @@ class ArmWatchService : Service() {
             else -> emptyList() // blind and large: registering would be a mess
         }
         targets.forEach { pkg ->
-            if (!regChecked.add(pkg)) return@forEach // looked at once per run
+            if (CameraFocus.matches(pkg) || !regChecked.add(pkg)) return@forEach // looked at once per run
             if (Oiface.registerGame(pkg)) {
                 registered += pkg
                 saveRegistered()
@@ -941,20 +939,23 @@ class ArmWatchService : Service() {
         }
     }
 
+    private val counter by lazy { CounterOverlay(this, ::panelHz) }
+
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context?, i: Intent?) {
-            // The unlock is not a wake: the screen has been on since the
-            // keyguard came up, and the restore below already ran then.
+            // Keep the lock request through the unlock animation. The actual
+            // release happens on the bounded deadline in LockRate.
             if (i?.action == Intent.ACTION_USER_PRESENT) {
+                counter.sync()
                 LockRate.onUnlocked()
                 return
             }
             val off = i?.action == Intent.ACTION_SCREEN_OFF
+            screenEpoch++
             screenOn = !off
-            // Before the panel is back: the lock screen has to come up on its
-            // vote. A wake with no keyguard gets no USER_PRESENT to wait for,
-            // so sync lets the vote go here instead.
-            if (off) LockRate.onScreenOff(this@ArmWatchService)
+            if (off) counter.hide() else counter.sync()
+            // Keep the lock request ready while OFF. Doze remains system-controlled.
+            if (off) LockRate.onScreenOff()
             else LockRate.sync(this@ArmWatchService)
             handler.removeCallbacks(tick)
             if (!off) {
@@ -965,7 +966,7 @@ class ArmWatchService : Service() {
                 // still first frame after it could re-park immediately.
                 worker.execute {
                     synchronized(RateLock) {
-                        val armedNow = prefs?.let { ArmedStore.read(it) }.orEmpty()
+                        val armedNow = effectiveArmed()
                         if (parked.isNotEmpty()) {
                             Log.i(TAG, "screen on , restoring ${parked.size} parked vote(s)")
                         }
@@ -976,10 +977,7 @@ class ArmWatchService : Service() {
                 }
                 handler.postDelayed(tick, 1500)
             } else {
-                // Nothing is split with the panel off, and the lock screen's
-                // own vote is what should hold it now.
                 Foreground.forgetResumed()
-                worker.execute { synchronized(RateLock) { MultiWindowRate.release() } }
             }
         }
     }
@@ -990,7 +988,7 @@ class ArmWatchService : Service() {
         // Before any pass, and before the withdrawals below: the watchdog can
         // be started by the widget or by boot with no activity ever opened, so
         // it cannot leave working out this build's numbering to the UI.
-        worker.execute { RateLock.bind(packageName) }
+        worker.execute { RateLock.bind(applicationContext) }
         prefs = ArmedStore.open(this)
         prefs?.getStringSet(KEY_REGISTERED, emptySet())?.let(registered::addAll)
         // An armed set written by a build whose "Arm all" included the
@@ -1011,7 +1009,7 @@ class ArmWatchService : Service() {
             addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_USER_PRESENT)
         })
-        LockRate.sync(this)
+        screenOn = getSystemService(android.os.PowerManager::class.java)?.isInteractive == true
         LockRate.watch(this)
         Choreographer.getInstance().postFrameCallback(panelFrames)
         startForeground(NOTIFY_ID, buildNotification())
@@ -1020,6 +1018,11 @@ class ArmWatchService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        counter.sync()
+        if (intent?.action == "tf.arm165.COUNTER") {
+            stopIfIdle(this)
+            return START_STICKY
+        }
         // The widget's buttons start the service rather than doing the work in
         // their own receiver: a broadcast gets about ten seconds before the
         // system may kill it, and Arm all is one binder call per installed
@@ -1050,6 +1053,7 @@ class ArmWatchService : Service() {
     }
 
     override fun onDestroy() {
+        counter.close()
         running = false
         // Hand the vendor's list back the way we found it. Usually one
         // package, and the record is cleared with it; anything a kill leaves
@@ -1069,8 +1073,9 @@ class ArmWatchService : Service() {
         handler.removeCallbacksAndMessages(null)
         // Nothing hears the unlock once this is gone, and a held lock-screen
         // vote outranks every app's pin.
+        screenEpoch++
+        screenOn = false
         LockRate.release()
-        worker.execute { synchronized(RateLock) { MultiWindowRate.release() } }
         Choreographer.getInstance().removeFrameCallback(panelFrames)
         worker.shutdown()
         try { unregisterReceiver(screenReceiver) } catch (_: Exception) {}
@@ -1294,7 +1299,7 @@ class ArmWatchService : Service() {
         fun stopIfIdle(context: Context) {
             val prefs = ArmedStore.open(context)
             if (ArmedStore.read(prefs).isNotEmpty()) return
-            if (LockRate.enabled(context)) return
+            if (LockRate.enabled(context) || CounterOverlay.enabled(context)) return
             context.stopService(Intent(context, ArmWatchService::class.java))
         }
     }

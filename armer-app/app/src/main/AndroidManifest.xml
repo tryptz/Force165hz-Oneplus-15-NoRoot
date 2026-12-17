@@ -4,6 +4,7 @@
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>
     <!-- Only for the update check: one GET to GitHub's public releases API. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
@@ -23,6 +24,7 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:localeConfig="@xml/locales_config"
         android:theme="@style/Theme.Arm165">
+        <activity android:name=".CounterActivity" android:exported="false" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -47,6 +49,17 @@
             android:name=".FpsTestActivity"
             android:exported="false"
             android:screenOrientation="sensorLandscape" />
+        <!-- Optional, enabled by the user only for notification shade detection. -->
+        <service android:name=".ShadeService"
+                 android:label="@string/shade_service"
+                 android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+                 android:exported="true">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService"/>
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice"
+                       android:resource="@xml/shade_service"/>
+        </service>
         <service android:name=".ArmWatchService"
                  android:exported="false"
                  android:foregroundServiceType="specialUse">

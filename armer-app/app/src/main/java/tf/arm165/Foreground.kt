@@ -35,15 +35,8 @@ object Foreground {
     /** Overlap between windows; events are timestamped by the system, not by us. */
     private const val OVERLAP_MS = 1_000L
 
-    private var lastPkg: String? = null
+    private val history = ActivityHistory()
     private var windowEndMs = 0L
-
-    /**
-     * Every activity resumed and not yet paused or stopped, as
-     * "package/class". One app full screen leaves one here; split view and a
-     * floating window leave two, because Android resumes both (issue #32).
-     */
-    private val resumed = LinkedHashSet<String>()
 
     /** True when the usage-access grant is in place. */
     // Deprecated, and still the only way to read an app op about yourself
@@ -70,29 +63,37 @@ object Foreground {
      */
     @Synchronized
     fun current(context: Context): String? {
-        val usm = context.getSystemService(UsageStatsManager::class.java) ?: return lastPkg
         val now = System.currentTimeMillis()
+        if (now < windowEndMs) {
+            history.clear(now - COLD_WINDOW_MS)
+            windowEndMs = 0
+        }
         val from = if (windowEndMs == 0L) now - COLD_WINDOW_MS else windowEndMs - OVERLAP_MS
         windowEndMs = now
         try {
-            val events = usm.queryEvents(from, now)
+            val events = context.getSystemService(UsageStatsManager::class.java)?.queryEvents(from, now)
+            if (events == null) {
+                history.clear(now)
+                return null
+            }
             val event = UsageEvents.Event()
             while (events.hasNextEvent()) {
-                events.getNextEvent(event)
-                val key = event.packageName + "/" + event.className
+                if (!events.getNextEvent(event)) break
+                val pkg = event.packageName ?: continue
                 when (event.eventType) {
-                    UsageEvents.Event.ACTIVITY_RESUMED -> {
-                        lastPkg = event.packageName
-                        resumed += key
-                    }
+                    UsageEvents.Event.ACTIVITY_RESUMED,
                     UsageEvents.Event.ACTIVITY_PAUSED,
-                    UsageEvents.Event.ACTIVITY_STOPPED -> resumed -= key
+                    UsageEvents.Event.ACTIVITY_STOPPED -> history.event(
+                        event.timeStamp, pkg, event.className,
+                        event.eventType == UsageEvents.Event.ACTIVITY_RESUMED, event.eventType
+                    )
                 }
             }
         } catch (t: Throwable) {
+            history.clear(now)
             Log.w(TAG, "usage events unavailable", t)
         }
-        return lastPkg
+        return history.top
     }
 
     /**
@@ -102,12 +103,13 @@ object Foreground {
     @Synchronized
     fun resumedPackages(context: Context): Set<String> {
         current(context)
-        return resumed.mapTo(LinkedHashSet()) { it.substringBefore('/') }
+        return history.packages
     }
 
     /** Screen off: every activity pauses, whether or not its event was seen. */
     @Synchronized
     fun forgetResumed() {
-        resumed.clear()
+        windowEndMs = System.currentTimeMillis()
+        history.clear(windowEndMs)
     }
 }

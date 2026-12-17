@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.1.5
+
+### Added
+
+- **Floating Hz counter.** Show the estimated refresh rate in any corner.
+  Choose an update interval from 100 to 1000 ms, adjust the text size,
+  color and opacity, or import a TTF or OTF font. The counter is off by
+  default and needs **Display over other apps**. It works without Usage
+  access or Accessibility.
+- **Notification shade and Quick Settings.** Choose a refresh rate for
+  both in **Settings → System refresh rates**. Detection requires the
+  optional **165 Armer • Notification shade** Accessibility service.
+- **Standard refresh rate setup.** A one-time prompt and a shortcut in
+  Settings help you choose **Standard** in the phone's display settings.
+
+### Changed
+
+- **Lock screen and camera controls.** The combined 120 Hz switch is now
+  two independent settings. You can choose a rate or **Auto** for each.
+  The camera setting takes priority over **Arm all**. Camera detection
+  still needs **Usage access**.
+- **Wake and unlock animations.** Armer keeps the selected lock screen
+  rate ready for wake and requests it for 900 ms after you unlock. If
+  Android reports a lower rate during that transition, Armer repeats
+  the request once. Always-On Display follows the phone's settings.
+
 ## 1.1.4
 
 ### Added

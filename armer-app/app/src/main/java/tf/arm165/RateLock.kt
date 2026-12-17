@@ -389,8 +389,11 @@ object RateLock {
      * package to name), the log line, and the Settings row saying which build
      * this is before anyone taps anything.
      */
-    fun bind(self: String) {
-        this.self = self
+    @Volatile private var preferences: android.content.SharedPreferences? = null
+
+    fun bind(context: android.content.Context) {
+        self = context.packageName
+        preferences = context.getSharedPreferences(ArmedStore.PREFS, android.content.Context.MODE_PRIVATE)
         ensureBound()
     }
 
@@ -497,7 +500,11 @@ object RateLock {
      * ([voteCode]), and the argument list it takes ([proxyVote]).
      */
     fun arm(packageName: String, picked: Int = DEFAULT_RATE): Boolean {
-        val rateId = onPanel(picked)
+        val requested = if (picked != RATE_NONE && CameraFocus.matches(packageName)) {
+            val camera = preferences?.let { LockRate.cameraSetting(it) } ?: RATE_NONE
+            CameraFocus.effectiveRate(packageName, picked, camera)
+        } else picked
+        val rateId = onPanel(requested)
         ensureBound()
         if (viaProxy) return proxyVote(packageName, rateId) ?: false
         // No binder is the only way out of transact without an answer.
@@ -507,7 +514,11 @@ object RateLock {
             write = { it.writeString(packageName); it.writeInt(rateId) },
             read = { reply ->
                 val res = reply.readInt()
-                val fell = if (rateId != picked) " (${hz(picked)} Hz falls back on this panel)" else ""
+                val fell = when {
+                    requested != picked -> " (camera controls)"
+                    rateId != requested -> " (${hz(requested)} Hz falls back on this panel)"
+                    else -> ""
+                }
                 Log.i(TAG, "$packageName -> id=$rateId res=$res$fell")
                 fault = if (res == 1) Fault.NONE else Fault.REFUSED
                 res == 1

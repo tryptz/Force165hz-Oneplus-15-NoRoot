@@ -53,14 +53,7 @@ class MainActivity : ShellActivity() {
         // settle that first. On the worker, ahead of every withdrawal and
         // re-arm below: they all post to the same single thread, so this runs
         // before any of them sends anything.
-        worker.execute { RateLock.bind(packageName) }
-        if (UpdateCheck.due(prefs)) {
-            UpdateCheck.check(this, prefs) { release ->
-                if (release != null && UpdateCheck.isNewer(release.version, UpdateCheck.installed(this))) {
-                    UpdateCheck.offer(this, release)
-                }
-            }
-        }
+        worker.execute { RateLock.bind(applicationContext) }
         // An armed set written by a build whose "Arm all" swept in the
         // framework and SystemUI still names them, and the watchdog would keep
         // voting for packages whose windows sit next to every app's. Drop them
@@ -130,6 +123,29 @@ class MainActivity : ShellActivity() {
         }
         ArmWatchService.start(this) // watchdog: beat games that pin their own frame rate
         requestNotificationPermission()
+    }
+
+    // Wait for the notification permission sheet to close. Let the setup
+    // prompt finish before showing a possible update dialog.
+    private var setupChecked = false
+    private var updatesChecked = false
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus || isFinishing || isDestroyed) return
+        if (!setupChecked) {
+            setupChecked = true
+            if (StandardSetup.promptOnce(this)) return
+        }
+        if (updatesChecked) return
+        updatesChecked = true
+        if (UpdateCheck.due(prefs)) {
+            UpdateCheck.check(this, prefs) { release ->
+                if (release != null && UpdateCheck.isNewer(release.version, UpdateCheck.installed(this))) {
+                    UpdateCheck.offer(this, release)
+                }
+            }
+        }
     }
 
     override fun onResume() {

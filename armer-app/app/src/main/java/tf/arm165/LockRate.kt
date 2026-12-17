@@ -3,245 +3,350 @@ package tf.arm165
 import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.content.Context
+import android.hardware.camera2.CameraManager
 import android.hardware.display.DisplayManager
 import android.os.Binder
+import android.os.Build
+import android.os.SystemClock
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
-import android.provider.Settings
 import android.util.Log
 import android.view.Display
 import java.util.concurrent.Executors
 
-/**
- * The lock screen (issue #26) and the camera (issue #28) at 120 Hz while
- * SystemUI runs at the armed rate.
- *
- * ColorOS's own "Screen refresh rate" option decides two things at once. On
- * High, SystemUI — app switching, the shade — caps at 120 whatever is armed.
- * On Standard, SystemUI follows the armed rate, but the lock screen falls to
- * 60. The reason is in `OplusRefreshRatePolicyImpl.getNormalModePickPreferredId`
- * (OnePlus 15, Android 17): while the keyguard shows, the panel takes the
- * keyguard's rate — 120 — unless the mode is Standard, where it takes
- * SystemUI's configured rate instead, and that is 60.
- *
- * The camera is the same story told by its own app: its viewfinder runs at 60
- * on either mode, and its buttons and menus take the mode's rate — 120 on
- * High, 60 on Standard.
- *
- * So the phone stays on Standard, and while it is locked, or while the camera
- * is on screen, this holds a 120 Hz display vote ([RateLock.holdDisplayRate])
- * that outranks the keyguard's pick and the camera's. No permission, no adb,
- * and the phone's own setting is never touched. The camera needs usage access
- * to be seen ([Foreground]); without it that half simply never holds. The
- * vote outranks every armed app as well, so it is taken back the moment
- * neither reason stands, checked every second while it is held, and the
- * vendor drops it by itself if this process dies, because [token] is linked
- * to its death.
- *
- * The screen going off (issue #31) needs the hold sooner than SCREEN_OFF.
- * That broadcast comes once the panel is already off, so the animation into
- * the lock screen or the Always-On display played at 60. What does come at
- * the start of it is the panel changing mode: the vendor drops it to 60 the
- * moment the phone stops being interactive. [displays] hears that change, and
- * a phone that is no longer interactive is going to sleep, so the hold starts
- * there, a frame or two into the animation instead of after it.
- */
+/** Surface state lives on the main thread. Different surfaces must never fight over the panel. */
 object LockRate {
-    private const val TAG = "Arm165"
+    enum class Surface(val key: String, val initial: Int) {
+        LOCK("display_lock", RateLock.RATE_165),
+        CAMERA("display_camera", RateLock.RATE_120),
+        SHADE("display_shade", RateLock.RATE_165)
+    }
 
-    /** One switch for both: the lock screen and the camera. */
-    private const val KEY_ON = "lock120_on"
-
-    /** What the screen is held at: 120, as it is on High. */
-    private const val LOCK_RATE = RateLock.RATE_120
-
-    /** Settings.Secure, written by the phone's own Display settings. */
-    private const val KEY_MODE = "oplus_customize_screen_refresh_rate"
-    const val MODE_STANDARD = 2
-
-    /** The stock camera, by the name each ColorOS / OxygenOS build gives it. */
-    private val CAMERA_PACKAGES = setOf("com.oplus.camera", "com.oneplus.camera")
-
-    private const val CHECK_MS = 1000L
-
-    /** How soon the camera's buttons get 120 after it opens. */
-    private const val CAMERA_POLL_MS = 500L
-
-    /** The vote's identity: the vendor unlinks it when this process dies. */
-    private val token = Binder()
-
-    /** Binder calls stay off the main thread and in order. */
+    private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
-    private val handler = Handler(Looper.getMainLooper())
+    private val token = Binder()
+    private val vote = DisplayVote(
+        { RateLock.releaseDisplayRate(token) },
+        { RateLock.holdDisplayRate(it, token) }
+    )
 
-    @Volatile
-    private var held = false
-
-    /** The two reasons to hold. Main thread only. */
-    private var locked = false
-    private var camera = false
-
-    /** Whether [displays] is registered. Main thread only. */
-    private var watching = false
-
-    /** Always the application context, which lives as long as this object. */
     @SuppressLint("StaticFieldLeak")
     private var app: Context? = null
+    private var policy = DisplayPolicy(0, 0, 0)
+    private val wakeGate = WakeGate()
+    private var state = PanelState.OTHER
+    private var panelOn = false
+    private var interactive = false
+    private var locked = false
+    private var cameraTop: String? = null
+    private var availability: CameraManager.AvailabilityCallback? = null
+    private val busy = mutableSetOf<String>()
+    private val camera get() = CameraFocus.canHold(cameraTop, busy.isNotEmpty())
+    private var shade = false
+    private var split = 0
+    private var generation = 0L
+    private var desired = 0
+    @Volatile private var revision = 0L
+    private var failures = 0
 
-    fun enabled(context: Context): Boolean =
-        ArmedStore.open(context).getBoolean(KEY_ON, false)
+    fun selected(c: Context, surface: Surface): Int = selected(ArmedStore.open(c), surface)
 
-    fun setEnabled(context: Context, on: Boolean) {
-        ArmedStore.open(context).edit().putBoolean(KEY_ON, on).apply()
-        sync(context)
+    internal fun cameraSetting(prefs: android.content.SharedPreferences) = selected(prefs, Surface.CAMERA)
+
+    private fun selected(prefs: android.content.SharedPreferences, surface: Surface): Int {
+        // Keep an explicit opt-out from the old combined switch.
+        val default = if (!prefs.getBoolean("lock120_on", true)) 0 else surface.initial
+        val id = prefs.getInt(surface.key, default)
+        return if (RateLock.isKnown(id)) RateLock.onPanel(id) else RateLock.RATE_NONE
     }
 
-    /**
-     * The phone's refresh-rate mode, or null where the table will not say.
-     * Read only, for the hint on the Settings row: this works best on
-     * Standard, and on High there is nothing for it to fix.
-     */
-    fun phoneMode(context: Context): Int? = try {
-        Settings.Secure.getInt(context.contentResolver, KEY_MODE)
-    } catch (t: Throwable) {
-        null
-    }
+    private fun read(c: Context) = DisplayPolicy(
+        selected(c, Surface.LOCK), selected(c, Surface.CAMERA), selected(c, Surface.SHADE)
+    )
 
-    /**
-     * Screen off: hold it now, so the lock screen comes up on it. With a lock
-     * delay there is no keyguard yet; the wake's [sync] lets it go if none
-     * appears. Nothing is on screen to be a camera.
-     */
-    fun onScreenOff(context: Context) {
-        app = context.applicationContext
-        locked = enabled(context)
-        camera = false
-        apply()
-    }
+    fun enabled(c: Context) = read(c).enabled
 
-    /**
-     * Hears the panel change mode or state. Registered by the watchdog for as
-     * long as it runs; [release] takes it back.
-     */
-    fun watch(context: Context) {
-        app = context.applicationContext
-        if (watching) return
-        val dm = context.getSystemService(DisplayManager::class.java) ?: return
-        dm.registerDisplayListener(displays, handler)
-        // Android 16 sends refresh-rate changes only to an app that has read
-        // the rate at least once; the mode change is the earliest sign of
-        // the screen going off, so read it.
-        dm.getDisplay(Display.DEFAULT_DISPLAY)?.refreshRate
-        watching = true
-    }
-
-    /**
-     * The screen has started going off: the phone is no longer interactive,
-     * but SCREEN_OFF will only come once the animation is over. Hold now, so
-     * the animation runs at 120. A sleep that is cancelled before the lock
-     * comes up is let go by the wake's [sync], or by [check].
-     */
-    private fun onGoingToSleep(c: Context) {
-        if (locked || !enabled(c) || interactive(c)) return
-        Log.i(TAG, "lock120: screen going off")
-        locked = true
-        camera = false
-        apply()
-    }
-
-    private val displays = object : DisplayManager.DisplayListener {
-        override fun onDisplayChanged(displayId: Int) {
-            if (displayId != Display.DEFAULT_DISPLAY) return
-            app?.let(::onGoingToSleep)
-        }
-        override fun onDisplayAdded(displayId: Int) {}
-        override fun onDisplayRemoved(displayId: Int) {}
-    }
-
-    /** The camera check takes over from here, if it is on. */
-    fun onUnlocked() {
-        locked = false
-        apply()
-    }
-
-    /** A wake, a switch flipped, or the service starting: whatever is true now. */
-    fun sync(context: Context) {
-        app = context.applicationContext
-        val km = context.getSystemService(KeyguardManager::class.java)
-        locked = enabled(context) && km?.isKeyguardLocked == true
-        if (!enabled(context) || locked) camera = false
-        apply()
-    }
-
-    /** Everything off: the service is going, and nothing will hear the unlock. */
-    fun release() {
-        locked = false
-        camera = false
-        handler.removeCallbacks(check)
-        if (watching) {
-            app?.getSystemService(DisplayManager::class.java)?.unregisterDisplayListener(displays)
-            watching = false
-        }
-        apply()
-    }
-
-    /** Lands the vote the two reasons call for, and keeps [check] running. */
-    private fun apply() {
-        handler.removeCallbacks(check)
-        val c = app
-        if (locked) handler.postDelayed(check, CHECK_MS)
-        else if (c != null && enabled(c) && interactive(c)) handler.postDelayed(check, CAMERA_POLL_MS)
-
-        val want = locked || camera
-        if (want == held) return
-        held = want
-        val why = if (locked) "locked" else "camera on screen"
-        worker.execute {
-            if (want) {
-                val ok = synchronized(RateLock) { RateLock.holdDisplayRate(LOCK_RATE, token) }
-                Log.i(TAG, "lock120: $why, holding ${RateLock.hz(LOCK_RATE)} Hz" +
-                    if (ok) "" else " (the vendor did not take the vote)")
-            } else {
-                synchronized(RateLock) { RateLock.releaseDisplayRate(token) }
-                Log.i(TAG, "lock120: vote released")
-            }
-        }
-    }
-
-    private fun interactive(c: Context): Boolean =
-        c.getSystemService(PowerManager::class.java)?.isInteractive == true
-
-    /**
-     * Two jobs. The backstop for an unlock that sent no USER_PRESENT: a vote
-     * left behind would cap every armed app at 120, so a screen that is on
-     * with no keyguard lets the lock reason go. And, unlocked, whether the
-     * camera is what is on screen.
-     */
-    private val check = object : Runnable {
-        override fun run() {
-            val c = app ?: return
-            val km = c.getSystemService(KeyguardManager::class.java)
-            val unlocked = interactive(c) && km?.isKeyguardLocked != true
-            if (locked && unlocked) locked = false
-            if (!unlocked || !enabled(c)) {
-                camera = false
-                apply()
-                return
-            }
-            // A usage query is a binder call: off the main thread, and the
-            // answer judged back on it, where the screen may have gone off
-            // in between.
+    fun set(c: Context, surface: Surface, id: Int) {
+        require(id == 0 || RateLock.isKnown(id))
+        ArmedStore.open(c).edit().putInt(surface.key, RateLock.onPanel(id)).apply()
+        if (app != null) sync(c)
+        if (surface == Surface.CAMERA) {
+            val prefs = ArmedStore.open(c)
             worker.execute {
-                val inFront = Foreground.current(c) in CAMERA_PACKAGES
-                handler.post {
-                    if (!locked && interactive(c) && enabled(c)) {
-                        if (inFront != camera) Log.i(TAG, "camera120: camera ${if (inFront) "on" else "off"} screen")
-                        camera = inFront
+                synchronized(RateLock) {
+                    RateLock.bind(c.applicationContext)
+                    ArmedStore.read(prefs).forEach { (pkg, rate) ->
+                        if (CameraFocus.matches(pkg)) RateLock.arm(pkg, rate)
                     }
-                    apply()
                 }
             }
         }
+        if (enabled(c)) {
+            if (app == null) ArmWatchService.start(c)
+        } else ArmWatchService.stopIfIdle(c)
+    }
+
+    fun watch(c: Context) {
+        if (app != null) return
+        app = c.applicationContext
+        worker.execute { RateLock.bind(c.applicationContext) }
+        val dm = c.getSystemService(DisplayManager::class.java)
+        if (Build.VERSION.SDK_INT >= 36) {
+            dm?.registerDisplayListener(
+                c.mainExecutor,
+                DisplayManager.EVENT_TYPE_DISPLAY_STATE or DisplayManager.EVENT_TYPE_DISPLAY_CHANGED or
+                    DisplayManager.EVENT_TYPE_DISPLAY_REFRESH_RATE,
+                displays
+            )
+        } else {
+            dm?.registerDisplayListener(displays, main)
+            dm?.getDisplay(Display.DEFAULT_DISPLAY)?.refreshRate
+        }
+        sync(c)
+    }
+
+    fun sync(c: Context) {
+        if (app == null) return
+        policy = read(c)
+        refresh(c, force = true)
+    }
+
+    private val displays = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(id: Int) {}
+        override fun onDisplayRemoved(id: Int) {}
+        override fun onDisplayChanged(id: Int) {
+            if (id == Display.DEFAULT_DISPLAY) app?.let { refresh(it) }
+        }
+    }
+
+    // Pre-arm OFF without a timer. On wake the first display callback can
+    // arrive before SCREEN_ON, and the keyguard flag can lag both signals.
+    private fun refresh(
+        c: Context, force: Boolean = false, screenOff: Boolean = false, userPresent: Boolean = false,
+    ) {
+        val display = c.getSystemService(DisplayManager::class.java)?.getDisplay(Display.DEFAULT_DISPLAY)
+        val next = when (display?.state) {
+            Display.STATE_ON -> PanelState.ON
+            Display.STATE_OFF -> PanelState.OFF
+            Display.STATE_DOZE, Display.STATE_DOZE_SUSPEND -> PanelState.DOZE
+            else -> PanelState.OTHER
+        }
+        val active = !screenOff && c.getSystemService(PowerManager::class.java)?.isInteractive == true
+        val keyguard = active && c.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
+        val now = SystemClock.uptimeMillis()
+        val oldDelay = wakeGate.remaining(now)
+        val wasUnlocking = wakeGate.unlocking(now)
+        val wantLock = wakeGate.wantsLock(next, active, keyguard, now, userPresent)
+        val unlocking = !wasUnlocking && wakeGate.unlocking(now)
+        val changed = force || unlocking || oldDelay != wakeGate.remaining(now) ||
+            next != state || active != interactive || wantLock != locked
+        val previousTarget = desired
+        val waking = active && !interactive
+        if (changed) {
+            state = next
+            panelOn = next == PanelState.ON
+            interactive = active
+            locked = wantLock
+            Log.i("Arm165", "wake: state=$state interactive=$active keyguard=$keyguard lock=$wantLock")
+            resetChecks()
+        }
+        // A refresh-rate-only callback can reveal a late drop as System UI
+        // hands over to the launcher. Do not restart the deadline on that event.
+        if (wakeGate.unlocking(now) && desired != 0 && panelOn) {
+            val reported = display?.refreshRate ?: 0f
+            val targetHz = RateLock.hz(desired)
+            val reassert = previousTarget == desired && wakeGate.shouldReassert(now, targetHz, reported)
+            if (unlocking || reassert) {
+                Log.i("Arm165", "unlock: hold=${wakeGate.remaining(now)}ms target=$targetHz Hz reported=$reported Hz reassert=$reassert")
+            }
+            if (reassert) send(reassert = true)
+        }
+        // Some builds discard a request made with the display powered down.
+        // Retry a rejected pre-arm when waking, even if its target is unchanged.
+        if (waking && locked && desired != 0 && failures > 0) {
+            failures = 0
+            main.removeCallbacks(retry)
+            send()
+        }
+    }
+
+    fun onScreenOff() {
+        app?.let { refresh(it, force = true, screenOff = true) }
+    }
+
+    fun onUnlocked() {
+        app?.let { refresh(it, force = true, userPresent = true) }
+    }
+
+    fun onShade(open: Boolean) {
+        val show = open && panelOn && interactive && !locked
+        if (shade == show) return
+        shade = show
+        apply()
+    }
+
+    fun onSplit(id: Int) {
+        if (app == null || !panelOn || !interactive || locked || split == id) return
+        split = id
+        apply()
+    }
+
+    private fun resetChecks() {
+        generation++
+        main.removeCallbacks(check)
+        if (!panelOn || !interactive || locked) {
+            stopCamera()
+            shade = false
+            split = 0
+        }
+        if (policy.camera == 0) stopCamera()
+        apply()
+        if (app != null && interactive && (policy.enabled || split != 0)) {
+            val remaining = wakeGate.remaining(SystemClock.uptimeMillis())
+            if (locked) main.postDelayed(check, if (remaining > 0) remaining else 1000L)
+            else if (panelOn && policy.camera != 0) main.post(check)
+        }
+    }
+
+    // Subscribe only during a camera activity. No CameraDevice is opened and
+    // no frames are read. A missed Activity pause cannot keep the global
+    // request alive after Android reports that the lenses are free again.
+    private fun watchCamera(c: Context, pkg: String) {
+        cameraTop = pkg
+        if (availability != null) return
+        val manager = c.getSystemService(CameraManager::class.java) ?: return
+        val callback = object : CameraManager.AvailabilityCallback() {
+            override fun onCameraUnavailable(cameraId: String) {
+                if (availability !== this) return
+                if (busy.add(cameraId)) apply()
+            }
+
+            override fun onCameraAvailable(cameraId: String) {
+                if (availability !== this) return
+                if (busy.remove(cameraId)) apply()
+            }
+        }
+        availability = callback
+        try {
+            manager.registerAvailabilityCallback(callback, main)
+        } catch (e: RuntimeException) {
+            availability = null
+            Log.w("Arm165", "camera status unavailable, using package rate only", e)
+        }
+    }
+
+    private fun stopCamera() {
+        val old = availability
+        availability = null
+        cameraTop = null
+        busy.clear()
+        if (old != null) runCatching {
+            app?.getSystemService(CameraManager::class.java)?.unregisterAvailabilityCallback(old)
+        }
+    }
+
+    // A camera lookup can finish after screen-off, unlock or a settings change.
+    private val check = object : Runnable {
+        override fun run() {
+            val c = app ?: return
+            val pass = generation
+            refresh(c)
+            if (pass != generation || !panelOn) return
+            if (locked || !interactive) {
+                main.postDelayed(this, 1000)
+                return
+            }
+            if (policy.camera == 0) return
+            if (!Foreground.hasAccess(c)) {
+                stopCamera()
+                apply()
+                return
+            }
+            worker.execute {
+                val top = runCatching { Foreground.current(c) }.getOrNull()
+                main.post {
+                    if (pass != generation) return@post
+                    if (top != null && CameraFocus.matches(top)) {
+                        if (top != cameraTop) Log.i("Arm165", "camera entered: $top")
+                        watchCamera(c, top)
+                    } else if (cameraTop != null) {
+                        Log.i("Arm165", "camera exited: next=${top ?: "none"}")
+                        stopCamera()
+                    }
+                    apply()
+                    main.postDelayed(this, if (cameraTop != null) 250L else 500L)
+                }
+            }
+        }
+    }
+
+    private fun apply() {
+        // While fully off only the lock-screen request is eligible. Never
+        // carry a camera, shade or split-screen request across sleep.
+        val target = policy.choose(panelOn || locked, locked, shade, camera, split)
+        if (target == desired) return
+        desired = target
+        revision++
+        failures = 0
+        main.removeCallbacks(retry)
+        send()
+    }
+
+    private val retry = Runnable { send() }
+
+    private fun send(reassert: Boolean = false) {
+        val id = desired
+        val version = revision
+        val reason = when {
+            id == 0 -> "release"
+            reassert -> "unlock refresh"
+            locked && !panelOn -> "wake pre-arm"
+            locked -> "lock"
+            shade && policy.shade != 0 -> "shade"
+            camera -> "camera"
+            else -> "multiwindow"
+        }
+        val context = app?.takeIf { panelOn && interactive && !locked }
+        worker.execute {
+            val ok = synchronized(RateLock) {
+                if (version != revision) return@execute
+                vote.change(id, refresh = reassert)
+            }
+            val hz = if (id == 0) 0 else RateLock.hz(id)
+            Log.i("Arm165", "display: $reason request=$hz Hz accepted=$ok")
+            if (ok && id == 0 && context != null && version == revision) {
+                // Don't wait for the five-second sweep to restore the app
+                // underneath. Never send a blanket 165 Hz vote on exit.
+                val top = Foreground.current(context)
+                if (top != null && !CameraFocus.matches(top)) synchronized(RateLock) {
+                    if (version != revision) return@execute
+                    ArmedStore.read(ArmedStore.open(context))[top]?.let {
+                        RateLock.arm(top, it)
+                    }
+                }
+            }
+            if (!ok) {
+                val cleanup = vote.needsRelease
+                main.post {
+                    if (version != revision) return@post
+                    failures++
+                    if (failures <= 3) main.postDelayed(retry, 250L * failures)
+                    else if (cleanup) main.postDelayed(retry, 5000L)
+                }
+            }
+        }
+    }
+
+    fun release() {
+        app?.getSystemService(DisplayManager::class.java)?.unregisterDisplayListener(displays)
+        stopCamera()
+        app = null
+        wakeGate.reset()
+        state = PanelState.OTHER
+        locked = false
+        interactive = false
+        panelOn = false
+        resetChecks()
     }
 }

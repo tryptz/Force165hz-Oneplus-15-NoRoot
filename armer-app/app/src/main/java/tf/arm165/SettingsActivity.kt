@@ -48,6 +48,8 @@ class SettingsActivity : Activity() {
 
         findViewById<View>(R.id.btn_back).setOnClickListener { finish() }
 
+        findViewById<View>(R.id.standard_open).setOnClickListener { StandardSetup.open(this) }
+
         // Usage access cannot be granted from here — only asked for. The
         // switch reports the state and the row opens the system page; onResume
         // re-reads it, which is how the switch follows a grant made there.
@@ -57,10 +59,35 @@ class SettingsActivity : Activity() {
         updateSub.text = getString(R.string.update_row_sub, UpdateCheck.installed(this))
         findViewById<View>(R.id.row_update).setOnClickListener { checkForUpdate(updateSub) }
 
-        findViewById<View>(R.id.row_lock120).setOnClickListener { tapLock120() }
+        findViewById<View>(R.id.row_lock).setOnClickListener {
+            pickRate(LockRate.Surface.LOCK, R.string.display_lock)
+        }
+        findViewById<View>(R.id.row_camera).setOnClickListener {
+            pickRate(LockRate.Surface.CAMERA, R.string.display_camera)
+        }
+        findViewById<View>(R.id.row_shade).setOnClickListener {
+            pickRate(LockRate.Surface.SHADE, R.string.display_shade)
+        }
+        findViewById<View>(R.id.shade_access).setOnClickListener {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.shade_service)
+                .setMessage(R.string.shade_description)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.open_accessibility) { _, _ ->
+                    try {
+                        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                    } catch (_: ActivityNotFoundException) {
+                        Toast.makeText(this, R.string.access_unavailable, Toast.LENGTH_LONG).show()
+                    }
+                }.show()
+        }
 
         findViewById<View>(R.id.row_language).setOnClickListener { pickLanguage() }
         findViewById<TextView>(R.id.language_sub).text = AppLanguage.label(this, AppLanguage.current(this))
+
+        findViewById<View>(R.id.row_counter).setOnClickListener {
+            startActivity(Intent(this, CounterActivity::class.java))
+        }
 
         findViewById<View>(R.id.row_fps).setOnClickListener {
             startActivity(Intent(this, FpsTestActivity::class.java))
@@ -73,35 +100,56 @@ class SettingsActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        val standard = StandardSetup.isStandard(this)
+        findViewById<TextView>(R.id.standard_title).setText(
+            if (standard == true) R.string.standard_active else R.string.standard_title
+        )
+        findViewById<TextView>(R.id.standard_detail).setText(when (standard) {
+            true -> R.string.standard_path
+            false -> R.string.standard_instructions
+            null -> R.string.standard_unknown
+        })
+        findViewById<View>(R.id.standard_open).visibility = if (standard == true) View.GONE else View.VISIBLE
         syncUsageRow()
         syncBindingRow()
-        syncLock120Row()
+        LockRate.sync(this)
+        syncRates()
     }
 
-    /**
-     * The switch, and a word on the phone's own mode: this is for Standard.
-     * On High the lock screen and the camera are at 120 already and SystemUI
-     * is capped there whatever this does; where the mode cannot be read,
-     * nothing is claimed. Usage access is how the camera is seen, so the row
-     * says when that half is waiting on it.
-     */
-    private fun syncLock120Row() {
-        val on = LockRate.enabled(this)
-        findViewById<RateSwitch>(R.id.lock120_switch).setChecked(on, animate = false)
-        val mode = LockRate.phoneMode(this)
-        findViewById<TextView>(R.id.lock120_sub).setText(when {
-            mode != null && mode != LockRate.MODE_STANDARD -> R.string.lock120_sub_not_standard
-            on && !Foreground.hasAccess(this) -> R.string.lock120_sub_no_usage
-            on -> R.string.lock120_sub_on
-            else -> R.string.lock120_sub_off
-        })
+    private fun label(id: Int) = if (id == 0) getString(R.string.display_auto)
+        else getString(R.string.display_hz, RateLock.hz(id))
+
+    private fun syncRates() {
+        val lock = LockRate.selected(this, LockRate.Surface.LOCK)
+        val camera = LockRate.selected(this, LockRate.Surface.CAMERA)
+        val shade = LockRate.selected(this, LockRate.Surface.SHADE)
+        findViewById<TextView>(R.id.lock_rate).text = label(lock)
+        findViewById<TextView>(R.id.camera_rate).text = label(camera)
+        findViewById<TextView>(R.id.shade_rate).text = label(shade)
+        findViewById<TextView>(R.id.display_hint).text = buildString {
+            append(getString(R.string.display_hint))
+            if (camera != 0 && !Foreground.hasAccess(this@SettingsActivity)) {
+                append("\n").append(getString(R.string.camera_needs_usage))
+            }
+        }
+        findViewById<TextView>(R.id.shade_access).apply {
+            visibility = if (shade == 0 && !ShadeService.connected) View.GONE else View.VISIBLE
+            setText(if (ShadeService.connected) R.string.shade_manage else R.string.shade_enable)
+        }
     }
 
-    private fun tapLock120() {
-        val on = !LockRate.enabled(this)
-        LockRate.setEnabled(this, on)
-        if (on) ArmWatchService.start(this) else ArmWatchService.stopIfIdle(this)
-        syncLock120Row()
+    private fun pickRate(surface: LockRate.Surface, title: Int) {
+        val ids = listOf(0) + RateLock.RATES_FOR_DEVICE.map { it.first }
+        val current = LockRate.selected(this, surface)
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setSingleChoiceItems(ids.map(::label).toTypedArray(), ids.indexOf(current)) { dialog, index ->
+                LockRate.set(this, surface, ids[index])
+                syncRates()
+                dialog.dismiss()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     /**

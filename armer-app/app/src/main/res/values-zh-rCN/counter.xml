@@ -1,0 +1,21 @@
+<resources>
+    <string name="counter_title">刷新率计数器</string>
+    <string name="counter_detail">悬浮显示刷新率 (Hz) · 字体、颜色、大小和透明度</string>
+    <string name="counter_info">上方为预览。请允许在其他应用上层显示以查看估算的屏幕刷新率 (Hz)。更新越频繁，耗电可能越高。</string>
+    <string name="counter_speed">更新间隔</string>
+    <string name="counter_corner">位置</string>
+    <string name="counter_font">字体</string>
+    <string name="counter_size">字号</string>
+    <string name="counter_alpha">计数器不透明度</string>
+    <string name="counter_plate">背景不透明度</string>
+    <string name="counter_color">文字颜色 · 编辑十六进制值</string>
+    <string name="counter_red">红</string>
+    <string name="counter_green">绿</string>
+    <string name="counter_blue">蓝</string>
+    <string name="counter_reset">重置外观和更新间隔</string>
+    <string name="counter_invalid">请选择不超过 16 MB 的有效 TTF 或 OTF 字体。</string>
+    <string name="counter_error">无法显示计数器，请检查悬浮窗权限。</string>
+    <string-array name="counter_times"><item>100 ms</item><item>200 ms</item><item>500 ms</item><item>1000 ms</item></string-array>
+    <string-array name="counter_corners"><item>左上</item><item>右上</item><item>左下</item><item>右下</item></string-array>
+    <string-array name="counter_fonts"><item>等宽</item><item>粗体</item><item>窄体</item><item>衬线</item><item>自定义 · TTF / OTF…</item></string-array>
+</resources>
