@@ -2,6 +2,9 @@
 
 Set a refresh rate for each app on your OnePlus. No root required.
 
+[![latest release](https://img.shields.io/github/v/release/tryptz/Force165hz-Oneplus-15-NoRoot?label=latest&style=flat-square)](https://github.com/tryptz/Force165hz-Oneplus-15-NoRoot/releases/latest)
+[![downloads](https://img.shields.io/github/downloads/tryptz/Force165hz-Oneplus-15-NoRoot/total?style=flat-square)](https://github.com/tryptz/Force165hz-Oneplus-15-NoRoot/releases)
+
 **[Download APK](https://github.com/tryptz/Force165hz-Oneplus-15-NoRoot/releases/latest/download/arm165.apk)** · [Release notes](release-notes/1.1.5.md) · [Changelog](CHANGELOG.md)
 
 **60 · 90 · 120 · 144 · 165 · 185 Hz**
