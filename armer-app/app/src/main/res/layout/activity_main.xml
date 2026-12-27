@@ -337,6 +337,7 @@
 
                     <TextView android:id="@+id/chip_all" style="@style/Chip" android:text="@string/filter_all" />
                     <TextView android:id="@+id/chip_armed" style="@style/Chip" android:text="@string/filter_armed" />
+                    <TextView android:id="@+id/chip_unarmed" style="@style/Chip" android:text="@string/filter_unarmed" />
                     <TextView android:id="@+id/chip_games" style="@style/Chip" android:text="@string/filter_games" />
                     <TextView android:id="@+id/chip_user" style="@style/Chip" android:text="@string/filter_user" />
                     <TextView android:id="@+id/chip_system" style="@style/Chip" android:text="@string/filter_system" />

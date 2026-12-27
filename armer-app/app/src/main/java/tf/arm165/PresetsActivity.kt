@@ -118,6 +118,14 @@ class PresetsActivity : Activity() {
 
     private fun toast(id: Int) = Toast.makeText(this, id, Toast.LENGTH_LONG).show()
 
+    private val apps = LiveAppList(this) { entries ->
+        val skip = Sweeps.skip(packageName)
+        catalog = entries.filterNot { it.pkg in skip }.associateBy { it.pkg }
+        loaded = true
+        if (!writing && picker == null && draft?.apps?.isNotEmpty() == true) redraw()
+        else if (!writing && picker != null) draw()
+    }
+
     override fun attachBaseContext(base: Context) = super.attachBaseContext(AppLanguage.wrap(base))
 
     override fun onCreate(state: Bundle?) {
@@ -155,14 +163,7 @@ class PresetsActivity : Activity() {
             draft = original
         }
         draw()
-        AppCatalog.loadAsync(packageManager) { entries ->
-            if (isFinishing || isDestroyed) return@loadAsync
-            val skip = Sweeps.skip(packageName)
-            catalog = entries.filterNot { it.pkg in skip }.associateBy { it.pkg }
-            loaded = true
-            if (!writing && picker == null && draft?.apps?.isNotEmpty() == true) redraw()
-            else if (!writing && picker != null) draw()
-        }
+        apps.start()
     }
 
     override fun onSaveInstanceState(out: Bundle) {
@@ -194,6 +195,7 @@ class PresetsActivity : Activity() {
     }
 
     override fun onDestroy() {
+        apps.stop()
         worker.shutdown()
         super.onDestroy()
     }

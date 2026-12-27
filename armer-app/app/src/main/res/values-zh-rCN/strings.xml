@@ -18,6 +18,7 @@
 
     <string name="filter_all">全部</string>
     <string name="filter_armed">已武装</string>
+    <string name="filter_unarmed">未武装</string>
     <string name="filter_games">游戏</string>
     <string name="filter_user">用户应用</string>
     <string name="filter_system">系统应用</string>
@@ -29,6 +30,7 @@
     <string name="empty_title">这里什么都没有</string>
     <string name="empty_body">没有应用符合此搜索或筛选条件。</string>
     <string name="empty_armed_body">拨动任意应用的开关，以所选速率武装它。</string>
+    <string name="empty_unarmed_body">所有应用都已武装。</string>
     <string name="loading">正在加载应用…</string>
 
     <string name="system_prefix">系统</string>

@@ -46,6 +46,16 @@ class MainActivity : ShellActivity() {
     private var segments: List<Pair<TextView, Int>> = emptyList()
     private lateinit var adapter: AppRowAdapter
 
+    private val apps = LiveAppList(this) { entries ->
+        all = entries
+        // The widget's bar needs a denominator and cannot afford to list
+        // every installed package itself.
+        prefs.edit().putInt(ArmedStore.KEY_TOTAL, entries.size).apply()
+        loading = false
+        applyFilter()
+        refreshStatus()
+    }
+
     override val layoutRes = R.layout.activity_main
     override val actionIds = listOf(R.id.btn_rearm, R.id.btn_arm_all, R.id.btn_clear, R.id.btn_presets)
 
@@ -106,6 +116,7 @@ class MainActivity : ShellActivity() {
         chips = listOf(
             findViewById<TextView>(R.id.chip_all) to Filter.ALL,
             findViewById<TextView>(R.id.chip_armed) to Filter.ARMED,
+            findViewById<TextView>(R.id.chip_unarmed) to Filter.UNARMED,
             findViewById<TextView>(R.id.chip_games) to Filter.GAMES,
             findViewById<TextView>(R.id.chip_user) to Filter.USER,
             findViewById<TextView>(R.id.chip_system) to Filter.SYSTEM,
@@ -138,16 +149,7 @@ class MainActivity : ShellActivity() {
         updateState()
 
         reArmSavedQuietly() // covers a reboot the boot receiver missed
-        AppCatalog.loadAsync(packageManager) { entries ->
-            if (isFinishing || isDestroyed) return@loadAsync
-            all = entries
-            // The widget's bar needs a denominator and cannot afford to list
-            // every installed package itself.
-            prefs.edit().putInt(ArmedStore.KEY_TOTAL, entries.size).apply()
-            loading = false
-            applyFilter()
-            refreshStatus()
-        }
+        apps.start()
         ArmWatchService.start(this) // watchdog: beat games that pin their own frame rate
         requestNotificationPermission()
     }
@@ -183,6 +185,11 @@ class MainActivity : ShellActivity() {
             outState.putBoolean("holdOverlay", requestedOverlay)
         }
         super.onSaveInstanceState(outState)
+    }
+
+    override fun onDestroy() {
+        apps.stop()
+        super.onDestroy()
     }
 
     override fun onResume() {
@@ -311,9 +318,12 @@ class MainActivity : ShellActivity() {
     private fun updateState() = renderState(
         empty = shown.isEmpty(),
         emptyTitle = R.string.empty_title,
-        emptyBody =
-            if (filter == Filter.ARMED && query.isEmpty()) R.string.empty_armed_body
-            else R.string.empty_body,
+        emptyBody = when {
+            query.isNotEmpty() -> R.string.empty_body
+            filter == Filter.ARMED -> R.string.empty_armed_body
+            filter == Filter.UNARMED -> R.string.empty_unarmed_body
+            else -> R.string.empty_body
+        },
     )
 
     private fun refreshStatus() {
@@ -341,7 +351,7 @@ class MainActivity : ShellActivity() {
             if (n == 0) null else getString(R.string.rate_breakdown_part, hz, n)
         }.joinToString("  ·  ")
 
-    /** Call after [armed] changes so the hero, the rows and the Armed filter agree again. */
+    /** Call after [armed] changes so the hero, the rows and the Armed and Unarmed filters agree again. */
     private fun onArmedChanged() {
         fixed.retainAll(armed.keys)
         motion.retainAll(armed.keys)
@@ -353,7 +363,8 @@ class MainActivity : ShellActivity() {
         if (armed.isEmpty()) ArmWatchService.stopIfIdle(this)
         if (isFinishing || isDestroyed) return
         refreshStatus()
-        if (filter == Filter.ARMED || order == AppOrder.ARMED || order == AppOrder.HZ) applyFilter() else { adapter.notifyDataSetChanged(); updateState() }
+        val listsArmed = filter == Filter.ARMED || filter == Filter.UNARMED
+        if (listsArmed || order == AppOrder.ARMED || order == AppOrder.HZ) applyFilter() else { adapter.notifyDataSetChanged(); updateState() }
     }
 
     // ---------------------------------------------------------------- actions

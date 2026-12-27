@@ -21,6 +21,9 @@ fun main() {
     check(visible(sort=AppOrder.USER).take(2).none { it.system })
     check(visible(sort=AppOrder.ARMED).first().pkg == chosen.first())
     check(visible(Filter.ARMED).size == 1)
+    check(visible(Filter.UNARMED).map { it.pkg } == az - chosen)
+    check(visible(Filter.UNARMED,q="beat").map { it.pkg } == listOf("com.g1","com.g2"))
+    check(appResults(apps,"",Filter.UNARMED,AppOrder.AZ,apps.map { it.pkg }.toSet()).isEmpty())
     check(visible(Filter.USER,q=" MONOChrOME ").single().label == "Tryptify")
     check(visible(Filter.SYSTEM,q="BEAT").single().pkg == "com.g1")
     check(visible(Filter.USER,q="camera").isEmpty())
@@ -45,5 +48,5 @@ fun main() {
     }
     selectResults(chosen,many,false)
     check(chosen.isEmpty())
-    println("Passed Add all, filtered deselect, hidden selections, 8 orders, 5 filters, 1005 apps and preserved overrides")
+    println("Passed Add all, filtered deselect, hidden selections, 8 orders, 6 filters, 1005 apps and preserved overrides")
 }

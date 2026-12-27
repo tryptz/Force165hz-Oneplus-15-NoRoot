@@ -1,6 +1,6 @@
 package tf.arm165
 
-internal enum class Filter { ALL, ARMED, GAMES, USER, SYSTEM }
+internal enum class Filter { ALL, ARMED, UNARMED, GAMES, USER, SYSTEM }
 internal enum class AppOrder { AZ, ZA, SELECTED, ARMED, USER, GAMES, PACKAGE, HZ }
 internal val homeOrders = listOf(AppOrder.AZ, AppOrder.ZA, AppOrder.ARMED, AppOrder.HZ,
     AppOrder.USER, AppOrder.GAMES, AppOrder.PACKAGE)
@@ -18,6 +18,7 @@ internal fun appResults(
         q in app.key && when (filter) {
             Filter.ALL -> true
             Filter.ARMED -> app.pkg in selected
+            Filter.UNARMED -> app.pkg !in selected
             Filter.GAMES -> app.game
             Filter.USER -> !app.system
             Filter.SYSTEM -> app.system

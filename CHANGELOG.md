@@ -9,11 +9,17 @@
 - Select matching apps in bulk and remember separate sort orders for each list.
 - Choose **Hold 165 Hz** for a continuous request or **165 Hz on motion** for
   an experimental temporary request. Armer renews Hold when you return to the app.
+- Filter the home screen by **Unarmed** to see the apps you haven't armed (issue #50).
 
 ### Changed
 
 - **Arm all** asks before turning off an active preset in the app and the widget.
 - **Presets** and **Sort** sit below search. The watchdog status takes less space.
+
+### Fixed
+
+- Apps you install or remove while Armer is open now update the home list and
+  **Add apps** without a restart (issue #36).
 
 ## 1.1.5
 
