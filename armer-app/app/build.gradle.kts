@@ -10,8 +10,8 @@ android {
         applicationId = "tf.arm165"
         minSdk = 29
         targetSdk = 36
-        versionCode = 30
-        versionName = "1.1.6-presets.3"
+        versionCode = 31
+        versionName = "1.1.6"
     }
 
     buildTypes {
