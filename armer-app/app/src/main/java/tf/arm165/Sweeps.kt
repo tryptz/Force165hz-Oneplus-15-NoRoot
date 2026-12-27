@@ -38,23 +38,26 @@ object Sweeps {
      * be somewhere that can take the time. Holds [RateLock] for the sweep, the
      * same lock the watchdog takes, so a pass cannot interleave with it.
      */
-    fun armAll(context: Context): Pair<Int, Int> {
+    fun armAll(context: Context, confirmed: String? = null, rate: Int? = null): Pair<Int, Int> = synchronized(RateLock) {
         val prefs = ArmedStore.open(context)
-        val rateId = prefs.getInt(ArmedStore.KEY_RATE, RateLock.DEFAULT_RATE)
+        // Never let a stale widget action or a dismissed dialog disable a preset.
+        if (PresetStore.id(prefs) != confirmed) return 0 to -1
+        if (confirmed != null && PresetStore.change(context, PresetStore.Action.OFF, null, confirmed)
+            != PresetStore.Result.OK) return 0 to -1
+        val rateId = rate ?: prefs.getInt(ArmedStore.KEY_RATE, RateLock.DEFAULT_RATE)
             .takeIf { RateLock.isKnown(it) } ?: RateLock.DEFAULT_RATE
         val targets = targets(context.packageManager, context.packageName)
         prefs.edit().putInt(ArmedStore.KEY_TOTAL, targets.size).apply()
-        val done = synchronized(RateLock) {
-            RateLock.armEach(targets.associateWith { rateId }, Oiface.currentGamePackage())
-        }
+        val rates = Hold165.sweep(targets, rateId, ArmedStore.fixed(prefs) + ArmedStore.motion(prefs))
+        val done = RateLock.armEach(rates, Oiface.currentGamePackage())
         val armed = ArmedStore.read(prefs)
-        done.forEach { armed[it] = rateId }
+        done.forEach { armed[it] = rates.getValue(it) }
         ArmedStore.write(prefs, armed)
         return done.size to targets.size
     }
 
     /** Releases every armed vote. Returns how many refused to let go. */
-    fun clearAll(context: Context): Int {
+    fun clearAll(context: Context): Int = synchronized(RateLock) {
         val prefs = ArmedStore.open(context)
         val saved = ArmedStore.read(prefs)
         if (saved.isEmpty()) return 0

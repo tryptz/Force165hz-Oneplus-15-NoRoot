@@ -9,6 +9,7 @@ import android.content.res.ColorStateList
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
@@ -17,13 +18,18 @@ import android.widget.TextView
 
 class MainActivity : ShellActivity() {
 
-    private enum class Filter { ALL, ARMED, GAMES, USER, SYSTEM }
+    private var order = AppOrder.AZ
 
     private var all: List<AppEntry> = emptyList()
     private var shown: List<AppEntry> = emptyList()
 
     /** Package to vendor rateId, mirroring what [ArmedStore] has on disk. */
     private val armed = LinkedHashMap<String, Int>()
+    private val fixed = mutableSetOf<String>()
+    private val motion = mutableSetOf<String>()
+    private var pendingMotion = false
+    private var pendingHold: AppEntry? = null
+    private var requestedOverlay = false
 
     /** The rate a plain row tap arms at, picked in the hero's selector. */
     private var activeRate = RateLock.DEFAULT_RATE
@@ -41,12 +47,17 @@ class MainActivity : ShellActivity() {
     private lateinit var adapter: AppRowAdapter
 
     override val layoutRes = R.layout.activity_main
-    override val actionIds = listOf(R.id.btn_rearm, R.id.btn_arm_all, R.id.btn_clear)
+    override val actionIds = listOf(R.id.btn_rearm, R.id.btn_arm_all, R.id.btn_clear, R.id.btn_presets)
 
     // ------------------------------------------------------------------ setup
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        savedInstanceState?.getString("holdPackage")?.let { pkg ->
+            pendingHold = AppEntry(pkg, savedInstanceState.getString("holdLabel") ?: pkg, false, false)
+            pendingMotion = savedInstanceState.getBoolean("pendingMotion")
+            requestedOverlay = savedInstanceState.getBoolean("holdOverlay")
+        }
         // No-op after the first process start; makes the Settings log view work.
         LogRing // touch so the object is initialized early
         // Which build this is decides what the vendor call is numbered with, so
@@ -67,6 +78,8 @@ class MainActivity : ShellActivity() {
             }
         }
         armed.putAll(ArmedStore.read(prefs))
+        fixed.addAll(ArmedStore.fixed(prefs))
+        motion.addAll(ArmedStore.motion(prefs))
         activeRate = prefs.getInt(ArmedStore.KEY_RATE, RateLock.DEFAULT_RATE)
             .takeIf { RateLock.isKnown(it) } ?: RateLock.DEFAULT_RATE
         armedCount = findViewById(R.id.armed_count)
@@ -75,9 +88,21 @@ class MainActivity : ShellActivity() {
         rateSegments = findViewById(R.id.rate_segments)
         watchdogDot = findViewById(R.id.watchdog_dot)
         watchdogLabel = findViewById(R.id.watchdog_label)
-        // The 165 floor is a per-build measurement, so the note says the
-        // one this phone has rather than the one it was written on.
-        findViewById<TextView>(R.id.idle_note).text = getString(R.string.idle_note, RateLock.floor165Hz)
+        val sort = findViewById<TextView>(R.id.btn_sort)
+        order = readOrder(prefs, MAIN_SORT, homeOrders)
+        fun updateSort() {
+            sort.isSelected = order != AppOrder.AZ
+            sort.contentDescription = getString(R.string.p_sort_desc, getString(order.caption()))
+        }
+        updateSort()
+        sort.setOnClickListener {
+            chooseOrder(prefs, MAIN_SORT, homeOrders, order) {
+                order = it
+                updateSort()
+                applyFilter()
+                list.setSelection(0)
+            }
+        }
         chips = listOf(
             findViewById<TextView>(R.id.chip_all) to Filter.ALL,
             findViewById<TextView>(R.id.chip_armed) to Filter.ARMED,
@@ -102,6 +127,8 @@ class MainActivity : ShellActivity() {
             activity = this,
             items = { shown },
             armedRate = { armed[it] },
+            isFixed = { it in fixed },
+            onMotion = { it in motion },
             fallbackRate = { activeRate },
             onTap = ::onRowTapped,
             onDetails = ::showRatePicker,
@@ -148,16 +175,60 @@ class MainActivity : ShellActivity() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        pendingHold?.let {
+            outState.putString("holdPackage", it.pkg)
+            outState.putString("holdLabel", it.label)
+            outState.putBoolean("pendingMotion", pendingMotion)
+            outState.putBoolean("holdOverlay", requestedOverlay)
+        }
+        super.onSaveInstanceState(outState)
+    }
+
     override fun onResume() {
         super.onResume()
-        // The games page may have changed the armed set — re-read it.
+        reloadArmed()
+        pendingHold?.let { entry ->
+            pendingHold = null
+            if (pendingMotion) {
+                pendingMotion = false
+                if (Foreground.hasAccess(this)) setRate(entry, RateLock.RATE_165, moving = true)
+                else snack(getString(R.string.motion_missing))
+            } else if (!Foreground.hasAccess(this) || (requestedOverlay && !Settings.canDrawOverlays(this))) {
+                snack(getString(R.string.hold_missing))
+            } else finishHoldSetup(entry)
+        }
+    }
+
+    private fun reloadArmed() {
+        updatePresetLabel()
         val latest = ArmedStore.read(prefs)
-        if (latest != armed) {
+        val latestFixed = ArmedStore.fixed(prefs)
+        val latestMotion = ArmedStore.motion(prefs)
+        if (latest != armed || latestFixed != fixed || latestMotion != motion) {
+            motion.clear()
+            motion.addAll(latestMotion)
+            fixed.clear()
+            fixed.addAll(latestFixed)
             armed.clear()
             armed.putAll(latest)
             applyFilter()
             refreshStatus()
         }
+    }
+
+    private fun updatePresetLabel() {
+        val active = PresetStore.active(prefs)
+        findViewById<TextView>(R.id.btn_presets).apply {
+            isSelected = active != null
+            text = if (active == null) getString(R.string.p_presets) else getString(R.string.p_active_name, active.name)
+        }
+    }
+
+    private fun openMember(entry: AppEntry): Boolean {
+        if (entry.pkg !in PresetStore.members(prefs)) return false
+        startActivity(Intent(this, PresetsActivity::class.java).putExtra("editActive", true))
+        return true
     }
 
     // --------------------------------------------------------------- controls
@@ -200,6 +271,9 @@ class MainActivity : ShellActivity() {
     }
 
     private fun wireActions() {
+        findViewById<View>(R.id.btn_presets).setOnClickListener {
+            if (!rejectWhileBusy()) startActivity(Intent(this, PresetsActivity::class.java))
+        }
         findViewById<View>(R.id.btn_rearm).setOnClickListener { reArmSaved() }
         findViewById<View>(R.id.btn_arm_all).setOnClickListener { armAll() }
         findViewById<View>(R.id.btn_clear).setOnClickListener { clearAll() }
@@ -227,14 +301,8 @@ class MainActivity : ShellActivity() {
     override fun onQueryChanged() = applyFilter()
 
     private fun applyFilter() {
-        shown = all.filter { entry ->
-            (query.isEmpty() || entry.key.contains(query)) && when (filter) {
-                Filter.ALL -> true
-                Filter.ARMED -> entry.pkg in armed
-                Filter.GAMES -> entry.game
-                Filter.USER -> !entry.system
-                Filter.SYSTEM -> entry.system
-            }
+        shown = appResults(all, query, filter, order, armed.keys) { pkg ->
+            armed[pkg]?.let(RateLock::hz) ?: 0
         }
         adapter.notifyDataSetChanged()
         updateState()
@@ -275,13 +343,17 @@ class MainActivity : ShellActivity() {
 
     /** Call after [armed] changes so the hero, the rows and the Armed filter agree again. */
     private fun onArmedChanged() {
-        ArmedStore.write(prefs, armed)
+        fixed.retainAll(armed.keys)
+        motion.retainAll(armed.keys)
+        ArmedStore.write(prefs, armed, fixed, motion)
+        updatePresetLabel()
+        ArmWidget.refresh(this)
         // Nothing left to hold: a watchdog that keeps ticking every few seconds
         // would only spend battery and show a notification about no apps.
         if (armed.isEmpty()) ArmWatchService.stopIfIdle(this)
         if (isFinishing || isDestroyed) return
         refreshStatus()
-        if (filter == Filter.ARMED) applyFilter() else { adapter.notifyDataSetChanged(); updateState() }
+        if (filter == Filter.ARMED || order == AppOrder.ARMED || order == AppOrder.HZ) applyFilter() else { adapter.notifyDataSetChanged(); updateState() }
     }
 
     // ---------------------------------------------------------------- actions
@@ -289,6 +361,7 @@ class MainActivity : ShellActivity() {
     private fun onRowTapped(entry: AppEntry, toggle: RateSwitch) {
         if (rejectWhileBusy()) return
         when {
+            openMember(entry) -> return
             entry.pkg in armed -> disarm(entry, toggle)
             // Arming the shade is not like arming an app; say so once.
             entry.pkg == RateLock.SYSTEM_UI && !prefs.getBoolean(KEY_WARNED_SYSTEM_UI, false) ->
@@ -355,39 +428,99 @@ class MainActivity : ShellActivity() {
         }
     }
 
-    /** Moves one app to [rateId]; the new vote replaces whatever it was pinned at. */
-    private fun setRate(entry: AppEntry, rateId: Int) {
+    private fun setRate(entry: AppEntry, rateId: Int, hold: Boolean = false, moving: Boolean = false) {
         if (rejectWhileBusy()) return
-        val current = armed[entry.pkg]
-        if (current == rateId) return
-        var stale: Int? = null
-        if (RateLock.arm(entry.pkg, rateId)) {
-            armed[entry.pkg] = rateId
-            ArmWatchService.start(this)
-            if (!noteFallback(rateId)) snack(getString(R.string.rate_set, entry.label, RateLock.hz(rateId)))
-        } else {
-            // The move failed, so the row goes back to unarmed — but any vote it
-            // already had is still live, and only a release takes that down.
-            armed.remove(entry.pkg)
-            stale = current
+        if (armed[entry.pkg] == rateId && (entry.pkg in fixed) == hold && (entry.pkg in motion) == moving) return
+        if (!RateLock.arm(entry.pkg, rateId, fixed = hold)) {
             snack(getString(armFailure(), entry.label))
+            return
         }
+        armed[entry.pkg] = rateId
+        if (moving) motion.add(entry.pkg) else motion.remove(entry.pkg)
+        if (hold) fixed.add(entry.pkg) else fixed.remove(entry.pkg)
         onArmedChanged()
-        stale?.let { rate -> worker.execute { synchronized(RateLock) { RateLock.release(entry.pkg, rate) } } }
+        ArmWatchService.start(this)
+        if (moving) snack(getString(R.string.motion_set, entry.label))
+        else if (hold) snack(getString(R.string.hold_set, entry.label))
+        else if (!noteFallback(rateId)) snack(getString(R.string.rate_set, entry.label, RateLock.hz(rateId)))
+    }
+
+    private fun requestMotion(entry: AppEntry) {
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.motion_title, entry.label))
+            .setMessage(R.string.motion_detail)
+            .setPositiveButton(if (Foreground.hasAccess(this)) R.string.motion_enable else R.string.usage_title) { _, _ ->
+                if (Foreground.hasAccess(this)) setRate(entry, RateLock.RATE_165, moving = true)
+                else if (openUsageAccess()) {
+                    pendingMotion = true
+                    pendingHold = entry
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun requestHold(entry: AppEntry) {
+        val needsAccess = !Foreground.hasAccess(this) || !Settings.canDrawOverlays(this)
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.hold_title, entry.label))
+            .setMessage(getString(R.string.hold_detail) +
+                if (needsAccess) "\n\n" + getString(R.string.hold_usage) else "")
+            .setPositiveButton(if (needsAccess) R.string.hold_setup else R.string.hold_165) { _, _ ->
+                finishHoldSetup(entry)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun finishHoldSetup(entry: AppEntry) {
+        requestedOverlay = false
+        when {
+            !Foreground.hasAccess(this) -> if (openUsageAccess()) pendingHold = entry
+            !Settings.canDrawOverlays(this) -> {
+                requestedOverlay = true
+                val action = Settings.ACTION_MANAGE_OVERLAY_PERMISSION
+                val direct = Intent(action, Uri.fromParts("package", packageName, null))
+                for (intent in listOf(direct, Intent(action))) {
+                    try {
+                        startActivity(intent)
+                        pendingHold = entry
+                        return
+                    } catch (_: ActivityNotFoundException) {
+                    } catch (_: SecurityException) {
+                    }
+                }
+                snack(getString(R.string.hold_missing))
+            }
+            else -> {
+                setRate(entry, RateLock.RATE_165, hold = true)
+                LockRate.sync(this)
+            }
+        }
     }
 
     private fun showRatePicker(entry: AppEntry) {
-        if (rejectWhileBusy()) return
+        if (rejectWhileBusy() || openMember(entry)) return
         val current = armed[entry.pkg]
         val rates = RateLock.RATES
-        val labels = rates.map { getString(R.string.rate_hz, it.second) }.toTypedArray()
-        val checked = rates.indexOfFirst { it.first == (current ?: activeRate) }
-
+        val labels = rates.map { getString(R.string.rate_hz, it.second) }.toMutableList()
+        // System UI has dedicated lock and shade settings and no regular top activity.
+        if (entry.pkg != RateLock.SYSTEM_UI) labels += getString(R.string.hold_165)
+        if (entry.pkg != RateLock.SYSTEM_UI && !CameraFocus.matches(entry.pkg)) labels += getString(R.string.motion_165)
+        val checked = when (entry.pkg) {
+            in fixed -> rates.size
+            in motion -> rates.size + 1
+            else -> rates.indexOfFirst { it.first == (current ?: activeRate) }
+        }
         val builder = AlertDialog.Builder(this)
             .setTitle(entry.label)
-            .setSingleChoiceItems(labels, checked) { dialog, which ->
+            .setSingleChoiceItems(labels.toTypedArray(), checked) { dialog, which ->
                 dialog.dismiss()
-                confirmFirstTime { setRate(entry, rates[which].first) }
+                confirmFirstTime {
+                    if (which == rates.size) requestHold(entry)
+                    else if (which == rates.size + 1) requestMotion(entry)
+                    else setRate(entry, rates[which].first)
+                }
             }
             .setNegativeButton(R.string.risk_no, null)
         if (current != null) {
@@ -412,30 +545,24 @@ class MainActivity : ShellActivity() {
     }
 
     private fun armAll() {
-        if (all.isEmpty()) return
-        confirmFirstTime {
-            val rateId = activeRate
-            // The opt-in rows are skipped here by design: SystemUI because a
-            // vote on always-visible windows is display-wide, and this app
-            // because arming itself should be a decision, not a side effect of
-            // Arm all. Both are still one tap away in the list.
-            val skip = Sweeps.skip(packageName)
-            val targets = all.map { it.pkg }.filter { it !in skip }
-            runBusy(getString(R.string.arming_all, targets.size, RateLock.hz(rateId))) {
-                // One vote per app, whatever it was pinned at before: the call
-                // is a set, so re-issuing an id an app already holds is free and
-                // repairs a vote the vendor dropped. The app on screen is voted
-                // last (see RateLock.armEach) — during this sweep that is the
-                // armer itself, which is never armed, so the watchdog's next
-                // pass is what lands the pin on whatever you open next.
-                val done = synchronized(RateLock) {
-                    RateLock.armEach(targets.associateWith { rateId }, Oiface.currentGamePackage())
-                }
-                main.post {
-                    done.forEach { armed[it] = rateId }
-                    onArmedChanged()
-                    ArmWatchService.start(this)
-                    snack(getString(R.string.armed_all, done.size, targets.size, RateLock.hz(rateId)))
+        if (all.isEmpty() || rejectWhileBusy()) return
+        val rate = activeRate
+        confirmArmAll(rate) { confirmed ->
+            confirmFirstTime {
+                val n = all.count { it.pkg !in Sweeps.skip(packageName) }
+                runBusy(getString(R.string.arming_all, n, RateLock.hz(rate))) {
+                    val (done, total) = Sweeps.armAll(applicationContext, confirmed, rate)
+                    ArmWidget.refresh(applicationContext)
+                    ui {
+                        reloadArmed()
+                        if (armed.isNotEmpty()) ArmWatchService.start(this)
+                        when {
+                            total < 0 -> snack(getString(R.string.p_failed))
+                            fixed.isEmpty() && motion.isEmpty() ->
+                                snack(getString(R.string.armed_all, done, total, RateLock.hz(rate)))
+                            else -> snack(getString(R.string.hold_sweep, done, total))
+                        }
+                    }
                 }
             }
         }

@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.1.6 (preview)
+
+### Added
+
+- Save groups of apps as presets with one shared refresh setting or a separate
+  setting for each app. Switch between presets or turn one off to disarm its apps.
+- Select matching apps in bulk and remember separate sort orders for each list.
+- Choose **Hold 165 Hz** for a continuous request or **165 Hz on motion** for
+  an experimental temporary request. Armer renews Hold when you return to the app.
+
+### Changed
+
+- **Arm all** asks before turning off an active preset in the app and the widget.
+- **Presets** and **Sort** sit below search. The watchdog status takes less space.
+
 ## 1.1.5
 
 ### Added

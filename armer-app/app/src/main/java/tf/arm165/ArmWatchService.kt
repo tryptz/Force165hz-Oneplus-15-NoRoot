@@ -266,8 +266,11 @@ class ArmWatchService : Service() {
         val saved = prefs ?: return emptyMap()
         val armed = ArmedStore.read(saved)
         val camera = LockRate.cameraSetting(saved)
-        if (camera != 0) armed.entries.forEach {
-            if (CameraFocus.matches(it.key)) it.setValue(camera)
+        if (camera != 0) {
+            val fixed = ArmedStore.fixed(saved) + PresetStore.members(saved)
+            armed.entries.forEach {
+                if (CameraFocus.matches(it.key) && it.key !in fixed) it.setValue(camera)
+            }
         }
         return armed
     }
@@ -281,7 +284,7 @@ class ArmWatchService : Service() {
         // parked and then RE-ARMED would be skipped by the park branch forever
         // ("stops switching to 120 after re-enabling"), because its stale entry
         // made the branch treat it as already parked. Prune to the live set.
-        parked.retainAll(armedNow.keys)
+        parked.removeAll { armedNow[it]?.let(RateLock::parkable) != true }
         parkRetried.retainAll(parked)
         lowTicks.keys.retainAll(armedNow.keys)
         parkedAtNs.keys.retainAll(parked)
@@ -871,11 +874,14 @@ class ArmWatchService : Service() {
     }
 
     /** Runs a widget sweep on the worker, then puts the result on the widget. */
-    private fun widgetSweep(action: String) {
+    private fun widgetSweep(action: String, confirmed: String?, rate: Int?) {
         worker.execute {
             when (action) {
                 ArmWidget.ACTION_ARM_ALL -> {
-                    val (done, total) = Sweeps.armAll(this)
+                    val (done, total) = Sweeps.armAll(this, confirmed, rate)
+                    if (total < 0) handler.post {
+                        android.widget.Toast.makeText(this, R.string.p_failed, android.widget.Toast.LENGTH_LONG).show()
+                    }
                     Log.i(TAG, "widget: armed $done of $total")
                 }
                 ArmWidget.ACTION_CLEAR -> {
@@ -1010,7 +1016,7 @@ class ArmWatchService : Service() {
             addAction(Intent.ACTION_USER_PRESENT)
         })
         screenOn = getSystemService(android.os.PowerManager::class.java)?.isInteractive == true
-        LockRate.watch(this)
+        LockRate.watch(this, ::panelHz)
         Choreographer.getInstance().postFrameCallback(panelFrames)
         startForeground(NOTIFY_ID, buildNotification())
         handler.postDelayed(tick, 3000)
@@ -1030,7 +1036,8 @@ class ArmWatchService : Service() {
         // clock.
         intent?.action?.let { action ->
             if (action == ArmWidget.ACTION_ARM_ALL || action == ArmWidget.ACTION_CLEAR) {
-                widgetSweep(action)
+                widgetSweep(action, intent.getStringExtra("confirmedPreset"),
+                    intent.getIntExtra(WidgetRate.EXTRA_RATE, 0).takeIf(RateLock::isKnown))
                 return START_STICKY
             }
         }

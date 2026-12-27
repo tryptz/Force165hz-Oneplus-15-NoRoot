@@ -106,10 +106,33 @@ object Foreground {
         return history.packages
     }
 
+    /** Read both signals from one event window while the history is locked. */
+    @Synchronized
+    internal fun displayFocus(context: Context): DisplayFocus {
+        val top = current(context)
+        return DisplayFocus(top, history.confirmedTop, history.resumeSequence)
+    }
+
     /** Screen off: every activity pauses, whether or not its event was seen. */
     @Synchronized
     fun forgetResumed() {
         windowEndMs = System.currentTimeMillis()
         history.clear(windowEndMs)
     }
+}
+
+/** Prefer the app-specific usage page. Some builds offer only the full list. */
+internal fun android.app.Activity.openUsageAccess(): Boolean {
+    val action = android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS
+    val direct = android.content.Intent(action).setData(android.net.Uri.fromParts("package", packageName, null))
+    for (intent in listOf(direct, android.content.Intent(action))) {
+        try {
+            startActivity(intent)
+            return true
+        } catch (_: android.content.ActivityNotFoundException) {
+        } catch (_: SecurityException) {
+        }
+    }
+    android.widget.Toast.makeText(this, R.string.usage_no_screen, android.widget.Toast.LENGTH_LONG).show()
+    return false
 }

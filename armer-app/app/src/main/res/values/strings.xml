@@ -68,7 +68,6 @@
          a still screen actually rests at per vote. The why (the park, and why 165
          is the one rate that does not take it) is in the README and in the
          comments of ArmWatchService. -->
-    <string name="idle_note">Idle: a still screen drops by itself and comes back on motion. 60, 90, 120 and 144 all reach 1 Hz. Only 165 stops higher, at the %1$d Hz floor of its own panel mode.</string>
 
     <!-- navigation / support -->
     <string name="back">Back</string>
@@ -140,8 +139,8 @@
 
     <string name="usage_title">Usage access</string>
     <string name="usage_no_screen">No usage-access screen on this build — grant it over adb: appops set tf.arm165 GET_USAGE_STATS allow</string>
-    <string name="usage_on">Granted. Used for the camera controls, split view and floating windows, and above %1$d armed apps, where only the app on screen is voted.</string>
-    <string name="usage_off">Needed for the camera controls, split view and floating windows, and if you arm more than %1$d apps. Tap to grant, or: adb shell appops set tf.arm165 GET_USAGE_STATS allow</string>
+    <string name="usage_on">Granted. Used for both 165 Hz modes, camera controls, split view, floating windows and foreground detection above %1$d armed apps.</string>
+    <string name="usage_off">Tap to grant access for both 165 Hz modes, camera controls, split view, floating windows or more than %1$d armed apps.</string>
     <string name="usage_off_needed">Needed: %1$d apps armed, more than %2$d. Above that only the app on screen is voted, and this is what sees which one. Tap to grant, or: adb shell appops set tf.arm165 GET_USAGE_STATS allow</string>
     <string name="binding_title">Vendor interface</string>
     <string name="binding_pending">Checking what this build numbers the call with\u2026</string>
@@ -173,7 +172,7 @@
     <string name="help_intro">Rootless refresh-rate control for the OnePlus 15 and 16. The basics, in short.</string>
 
     <string name="help_start_title">Getting started</string>
-    <string name="help_start_body">1. In phone Settings → Display → Screen refresh rate, choose Standard.\n2. Pick a rate at the top. 185 Hz needs a OnePlus 16; on other phones it runs at 165.\n3. Tap an app to arm it at that rate. Tap it again to disarm it.\n4. Tap the rate badge on a row to give that app its own rate.\n\nArm all arms every app, Re-arm sends your saved apps again, and Clear disarms everything. Your choices survive a reboot.</string>
+    <string name="help_start_body">1. In phone Settings → Display → Screen refresh rate, choose Standard.\n2. Pick a rate at the top. 185 Hz needs a OnePlus 16; on other phones it runs at 165.\n3. Tap an app to arm it at that rate. Tap it again to disarm it.\n4. Tap the rate badge on a row to give that app its own rate.\n\nArm all arms every app, Re-arm sends your saved apps again, and Clear disarms everything. Your choices survive a reboot.\n\nLong-press an app and choose Hold 165 Hz. A small dot redraws continuously while the app is open to prevent idle refresh drops. This needs Usage access and Display over other apps. Arm all preserves holds.\n\nChoose 165 Hz on motion for a temporary hold without a dot. This experimental option needs Usage access.</string>
 
     <string name="help_lock_title">System refresh rates</string>
     <string name="help_lock_body">Choose separate rates in Settings. Wake, unlock and screen-off animations use the lock screen rate. Armer keeps this rate for 900 ms after unlock. The camera needs Usage access. The shade needs the optional Accessibility service. Auto leaves a surface to the system. Some firmware limits rates even when it accepts the request.</string>
@@ -255,4 +254,23 @@ adb shell appops set tf.arm165 GET_USAGE_STATS allow</string>
     <string name="standard_unknown">Armer cannot read the current mode. Check that Standard is selected under Settings → Display → Screen refresh rate.</string>
     <string name="standard_open">Open display settings</string>
     <string name="standard_later">Not now</string>
+    <string name="hold_165">Hold 165 Hz</string>
+    <string name="hold_badge">165 HOLD</string>
+    <string name="hold_title">Hold 165 Hz in %1$s?</string>
+    <string name="hold_desc">%1$s has a 165 Hz hold. Tap to change.</string>
+    <string name="hold_set">165 Hz hold enabled for %1$s</string>
+    <string name="hold_detail">A tiny green dot at the right edge redraws every frame to keep the screen active at 165 Hz, even on a still page. It ignores touches and disappears when you leave the app.\n\nThis uses more power. Arm all keeps the hold. Choose a regular rate to restore adaptive refresh.</string>
+    <string name="hold_usage">Allow Usage access to detect app switches and Display over other apps to draw the dot. Select 165 Armer on each settings page.</string>
+    <string name="hold_missing">Hold 165 Hz needs Usage access and Display over other apps. Previous rate kept.</string>
+    <string name="hold_sweep">Armed %1$d of %2$d. Kept your 165 Hz overrides.</string>
+    <string name="hold_setup">Set up hold</string>
+    <string name="hold_failed">Could not draw the hold indicator. The screen may slow down when idle.</string>
+    <string name="motion_165">165 Hz on motion</string>
+    <string name="motion_badge">165 AUTO</string>
+    <string name="motion_desc">%1$s uses 165 Hz on motion. Tap to change.</string>
+    <string name="motion_title">Use 165 Hz on motion in %1$s?</string>
+    <string name="motion_enable">Enable</string>
+    <string name="motion_set">165 Hz on motion enabled for %1$s</string>
+    <string name="motion_missing">Usage access is required for motion detection. Previous rate kept.</string>
+    <string name="motion_detail">Experimental. Armer uses frame timing and available GPU or app frame data to request a temporary 165 Hz hold. It releases the hold when activity subsides or you leave the app.\n\nUsage access identifies the app in front. No overlay is needed. Arm all keeps this choice. Some phones report too little data to detect every animation.</string>
 </resources>

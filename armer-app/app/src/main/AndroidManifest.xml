@@ -24,6 +24,10 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:localeConfig="@xml/locales_config"
         android:theme="@style/Theme.Arm165">
+        <activity android:name=".PresetsActivity" android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".ArmAllPrompt" android:exported="false"
+            android:excludeFromRecents="true" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <activity android:name=".CounterActivity" android:exported="false" />
         <activity
             android:name=".MainActivity"

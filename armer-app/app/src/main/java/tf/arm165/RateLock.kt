@@ -45,7 +45,7 @@ object RateLock {
     const val RATE_60 = 2
     const val RATE_120 = 3
     const val RATE_144 = 4
-    const val RATE_165 = 7
+    const val RATE_165 = Hold165.RATE
     const val RATE_185 = 8
 
     /**
@@ -499,8 +499,14 @@ object RateLock {
      * written on, and they are answered in order: the code it is numbered with
      * ([voteCode]), and the argument list it takes ([proxyVote]).
      */
-    fun arm(packageName: String, picked: Int = DEFAULT_RATE): Boolean {
-        val requested = if (picked != RATE_NONE && CameraFocus.matches(packageName)) {
+    fun arm(packageName: String, picked: Int = DEFAULT_RATE, fixed: Boolean? = null, preset: Boolean? = null): Boolean {
+        // The picker supplies its new choice before the edit is persisted.
+        // Withdrawals always pass through. A deliberate hold beats camera defaults.
+        val cameraApp = picked != RATE_NONE && CameraFocus.matches(packageName) &&
+            !(preset ?: (preferences?.let { packageName in PresetStore.members(it) } == true))
+        val overrideCamera = cameraApp && (fixed ?: (preferences?.getStringSet(
+            ArmedStore.KEY_FIXED, emptySet())?.contains(packageName) == true))
+        val requested = if (overrideCamera) RATE_165 else if (cameraApp) {
             val camera = preferences?.let { LockRate.cameraSetting(it) } ?: RATE_NONE
             CameraFocus.effectiveRate(packageName, picked, camera)
         } else picked

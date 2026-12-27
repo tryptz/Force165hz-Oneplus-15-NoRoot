@@ -6,10 +6,12 @@ internal data class DisplayPolicy(val lock: Int, val camera: Int, val shade: Int
 
     fun choose(
         awakePanel: Boolean, locking: Boolean, shadeOpen: Boolean, cameraVisible: Boolean, split: Int,
+        fixedApp: Boolean = false,
     ): Int = when {
         !awakePanel -> 0
         locking -> lock
         shadeOpen && shade != 0 -> shade
+        fixedApp -> Hold165.RATE
         cameraVisible && camera != 0 -> camera
         else -> split
     }
@@ -109,5 +111,94 @@ internal class WakeGate {
 
     private companion object {
         const val ANIMATION_MS = 900L
+    }
+}
+
+/** A separate opt-in. An ordinary 165 Hz selection stays adaptive. */
+internal object Hold165 {
+    const val RATE = 7
+
+    fun sweep(packages: Collection<String>, rate: Int, fixed: Set<String>) =
+        packages.associateWith { if (it in fixed) RATE else rate }
+
+    fun retained(armed: Map<String, Int>, fixed: Set<String>) =
+        fixed.filterTo(hashSetOf()) { armed[it] == RATE }
+
+    fun foreground(top: String?, fixed: Set<String>): String? = top?.takeIf { it in fixed }
+
+    fun draw(active: Boolean, awake: Boolean, locked: Boolean, shade: Boolean) =
+        active && awake && !locked && !shade
+
+    fun dotAlpha(frame: Int): Int = 240 - kotlin.math.abs((frame and 255) - 128)
+}
+
+/** Never infer a hold from an old split-window activity alone. */
+internal data class DisplayFocus(val top: String?, val confirmed: String?, val sequence: Long) {
+    fun hold(fixed: Set<String>): HoldVisit? =
+        Hold165.foreground(confirmed, fixed)?.let { HoldVisit(it, sequence) }
+}
+
+internal data class HoldVisit(val pkg: String, val sequence: Long)
+
+/** Track the app resume independently of the requested rate. */
+internal class HoldSession {
+    var visit: HoldVisit? = null
+        private set
+    private val recovery = HoldRecovery()
+
+    fun change(next: HoldVisit?): Boolean {
+        if (next == visit) return false
+        visit = next
+        recovery.reset()
+        return true
+    }
+
+    fun repair(now: Long, hz: Int, stalled: Boolean): Boolean =
+        visit != null && recovery.retry(now, hz, stalled)
+}
+
+/** A sustained drop, a stalled indicator or repeated dips to the LTPO floor
+ * can warrant a repair. A single high reading cannot re-enable retries. */
+internal class HoldRecovery {
+    private var belowSince: Long? = null
+    private var floorSince: Long? = null
+    private var floorSamples = 0
+    private var healthySince: Long? = null
+    private var corrected = false
+    private var lastRetry: Long? = null
+
+    fun reset() {
+        belowSince = null
+        floorSince = null
+        floorSamples = 0
+        healthySince = null
+        corrected = false
+        lastRetry = null
+    }
+
+    fun retry(now: Long, measuredHz: Int, stalled: Boolean = false): Boolean {
+        if (measuredHz >= 160 && !stalled) {
+            val since = healthySince ?: now.also { healthySince = it }
+            if (now - since >= 900L) corrected = false
+        } else healthySince = null
+        if (measuredHz in 1..159) {
+            if (belowSince == null) belowSince = now
+        } else belowSince = null
+        if (floorSince?.let { now - it > 1200L } == true) {
+            floorSince = null
+            floorSamples = 0
+        }
+        if (measuredHz in 1..60) {
+            if (floorSince == null) floorSince = now
+            floorSamples++
+        }
+        val oscillating = floorSamples >= 3 && measuredHz in 1..60 &&
+            floorSince?.let { now - it >= 450L } == true
+        val low = belowSince?.let { now - it >= 450L } == true
+        if (!stalled && !low && !oscillating) return false
+        if (corrected || lastRetry?.let { now - it < 3000L } == true) return false
+        corrected = true
+        lastRetry = now
+        return true
     }
 }

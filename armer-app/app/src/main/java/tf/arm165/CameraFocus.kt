@@ -22,6 +22,14 @@ internal class ActivityHistory {
     private val atLastTime = mutableSetOf<Pair<String, Int>>()
     private var topKey: String? = null
     val top: String? get() = topKey?.let(active::get)
+    // An old resumed activity can remain in the split-view set. Never use
+    // that fallback alone to start a display-wide hold after another app exits.
+    private var latest: String? = null
+    val confirmedTop: String? get() = latest?.let(active::get)
+    // A round trip can fit entirely between polls. Count fresh resumes
+    // after rejecting duplicates from overlapping usage-event windows.
+    var resumeSequence = 0L
+        private set
     val packages: Set<String> get() = active.values.toSet()
 
     fun event(time: Long, pkg: String, activity: String?, resumed: Boolean, kind: Int) {
@@ -33,12 +41,14 @@ internal class ActivityHistory {
         val key = "$pkg/$activity"
         if (!atLastTime.add(key to kind)) return
         if (resumed) {
+            resumeSequence++
             // A camera activity may never receive a matching pause. It must
             // not count as a second window once another package takes focus.
             if (!CameraFocus.matches(pkg)) active.values.removeAll { CameraFocus.matches(it) }
             active.remove(key)
             active[key] = pkg
             topKey = key
+            latest = key
         } else {
             if (activity == null) active.values.removeAll { it == pkg }
             else active.remove(key)
@@ -51,6 +61,7 @@ internal class ActivityHistory {
     fun clear(now: Long) {
         active.clear()
         topKey = null
+        latest = null
         lastTime = now
         atLastTime.clear()
     }

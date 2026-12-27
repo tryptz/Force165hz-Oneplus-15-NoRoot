@@ -20,6 +20,8 @@ class AppRowAdapter(
     private val activity: Activity,
     private val items: () -> List<AppEntry>,
     private val armedRate: (String) -> Int?,
+    private val onMotion: (String) -> Boolean,
+    private val isFixed: (String) -> Boolean,
     private val fallbackRate: () -> Int,
     private val onTap: (AppEntry, RateSwitch) -> Unit,
     private val onDetails: (AppEntry) -> Unit,
@@ -71,9 +73,18 @@ class AppRowAdapter(
         if (rateId != null) {
             val hz = RateLock.hz(rateId)
             holder.badge.visibility = View.VISIBLE
-            holder.badge.text = hz.toString()
-            holder.badge.contentDescription =
-                activity.getString(R.string.rate_badge_desc, entry.label, hz)
+            val fixed = isFixed(entry.pkg)
+            val motion = onMotion(entry.pkg)
+            holder.badge.text = when {
+                fixed -> activity.getString(R.string.hold_badge)
+                motion -> activity.getString(R.string.motion_badge)
+                else -> hz.toString()
+            }
+            holder.badge.contentDescription = when {
+                fixed -> activity.getString(R.string.hold_desc, entry.label)
+                motion -> activity.getString(R.string.motion_desc, entry.label)
+                else -> activity.getString(R.string.rate_badge_desc, entry.label, hz)
+            }
         } else {
             holder.badge.visibility = View.GONE
         }

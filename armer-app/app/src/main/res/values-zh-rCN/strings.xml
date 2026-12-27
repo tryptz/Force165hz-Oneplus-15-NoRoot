@@ -66,7 +66,6 @@
          a still screen actually rests at per vote. The why (the park, and why 165
          is the one rate that does not take it) is on the help screen under
          "Letting the panel idle" and "What may park". -->
-    <string name="idle_note">空闲：静止画面会自行降频，有动态内容时恢复。60、90、120 和 144 均可降至 1 Hz。只有 165 停在更高处——其面板模式自身的 %1$d Hz 下限。</string>
 
     <!-- navigation / support -->
     <string name="back">返回</string>
@@ -137,8 +136,8 @@
 
     <string name="usage_title">使用情况访问权限</string>
     <string name="usage_no_screen">此系统没有使用情况访问页面——请用 adb 授权：appops set tf.arm165 GET_USAGE_STATS allow</string>
-    <string name="usage_on">已授权。用于相机界面、分屏和浮窗，以及武装超过 %1$d 个应用时只投票给屏幕上的应用。</string>
-    <string name="usage_off">相机界面、分屏和浮窗，以及武装超过 %1$d 个应用时需要。点按授权，或：adb shell appops set tf.arm165 GET_USAGE_STATS allow</string>
+    <string name="usage_on">已授权。用于固定 165 Hz、动态检测、相机界面、分屏和浮窗，以及武装超过 %1$d 个应用时识别前台应用。</string>
+    <string name="usage_off">点按授权。固定 165 Hz、动态检测、相机界面、分屏和浮窗，以及武装超过 %1$d 个应用时需要此权限。</string>
     <string name="usage_off_needed">需要：已武装 %1$d 个应用，超过 %2$d。超过后只投票给屏幕上的应用，而这就是识别它的方式。点按授权，或：adb shell appops set tf.arm165 GET_USAGE_STATS allow</string>
     <string name="binding_title">厂商接口</string>
     <string name="binding_pending">正在检测此系统对该调用的编号…</string>
@@ -170,7 +169,7 @@
     <string name="help_intro">面向一加 15 和 16 的无 root 刷新率控制。基础用法，简短说明。</string>
 
     <string name="help_start_title">开始使用</string>
-    <string name="help_start_body">1. 在手机设置 → 显示与亮度 → 屏幕刷新率中选择“标准”。\n2. 在顶部选择速率。185 Hz 需要一加 16；在其他手机上以 165 运行。\n3. 点按应用即以该速率武装。再点一次解除武装。\n4. 点按某一行的速率标签，可为该应用单独指定速率。\n\n全部武装会武装所有应用，重新武装会重发已保存的应用，清除会解除全部武装。你的选择在重启后仍然保留。</string>
+    <string name="help_start_body">1. 在手机设置 → 显示与亮度 → 屏幕刷新率中选择“标准”。\n2. 在顶部选择速率。185 Hz 需要一加 16；在其他手机上以 165 运行。\n3. 点按应用即以该速率武装。再点一次解除武装。\n4. 点按某一行的速率标签，可为该应用单独指定速率。\n\n全部武装会武装所有应用，重新武装会重发已保存的应用，清除会解除全部武装。你的选择在重启后仍然保留。\n\n长按应用并选择“固定 165 Hz”。小绿点会持续重绘，防止静止时降频。需要使用情况访问权限和悬浮窗权限。全部武装会保留此设置。\n\n选择“有动态时保持 165 Hz”可临时请求固定刷新率，无需悬浮窗。此实验功能需要使用情况访问权限。</string>
 
     <string name="help_lock_title">系统刷新率</string>
     <string name="help_lock_body">在设置中分别选择刷新率。锁屏、亮屏、解锁和熄屏动画使用同一刷新率。解锁后保持该刷新率 900 毫秒。相机需要使用情况访问权限，通知栏需要可选的无障碍服务。选择“自动”可交由系统控制。部分固件即使接受请求也会限制刷新率。</string>
@@ -252,4 +251,23 @@ adb shell appops set tf.arm165 GET_USAGE_STATS allow</string>
     <string name="standard_unknown">无法读取当前模式。请在设置 → 显示与亮度 → 屏幕刷新率中确认已选择“标准”。</string>
     <string name="standard_open">打开显示设置</string>
     <string name="standard_later">暂不设置</string>
+    <string name="hold_165">固定 165 Hz</string>
+    <string name="hold_badge">固定 165</string>
+    <string name="hold_title">为 %1$s 固定 165 Hz？</string>
+    <string name="hold_desc">%1$s 已设为固定 165 Hz。点按可更改。</string>
+    <string name="hold_set">已为 %1$s 启用固定 165 Hz</string>
+    <string name="hold_detail">屏幕右侧的小绿点会逐帧重绘，即使页面静止也会尝试保持 165 Hz。小绿点不会拦截触摸，离开应用后即消失。\n\n此功能会增加耗电量。全部武装会保留此设置。选择普通刷新率即可恢复自适应刷新。</string>
+    <string name="hold_usage">请为 165 Armer 授予使用情况访问权限以检测应用切换，并允许在其他应用上层显示以绘制小绿点。</string>
+    <string name="hold_missing">固定 165 Hz 需要使用情况访问权限和悬浮窗权限。原有设置保持不变。</string>
+    <string name="hold_sweep">已武装 %2$d 个中的 %1$d 个。保留固定 165 Hz 设置。</string>
+    <string name="hold_setup">设置权限</string>
+    <string name="hold_failed">无法显示固定刷新率指示点。屏幕静止时刷新率可能降低。</string>
+    <string name="motion_165">有动态时保持 165 Hz</string>
+    <string name="motion_badge">165 自动</string>
+    <string name="motion_desc">%1$s 在有动态时保持 165 Hz。点按可更改。</string>
+    <string name="motion_title">为 %1$s 启用动态检测？</string>
+    <string name="motion_enable">启用</string>
+    <string name="motion_set">已为 %1$s 启用动态检测</string>
+    <string name="motion_missing">动态检测需要使用情况访问权限。原有设置保持不变。</string>
+    <string name="motion_detail">实验功能。根据帧间隔、可用的 GPU 负载或应用帧率临时请求固定 165 Hz。画面静止或离开应用时会解除临时请求。\n\n需要使用情况访问权限来识别前台应用，无需悬浮窗。全部武装会保留此设置。部分设备提供的数据不足，可能无法识别所有动画。</string>
 </resources>

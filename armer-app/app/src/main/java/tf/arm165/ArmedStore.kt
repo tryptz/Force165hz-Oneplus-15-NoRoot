@@ -25,6 +25,16 @@ object ArmedStore {
     const val KEY_TOTAL = "sweep_total"
 
     private const val KEY = "armed"
+    internal const val KEY_FIXED = "fixed_165"
+
+    internal const val KEY_MOTION = "motion_165"
+
+    fun motion(prefs: SharedPreferences): Set<String> =
+        prefs.getStringSet(KEY_MOTION, emptySet()).orEmpty().toSet()
+
+    fun fixed(prefs: SharedPreferences): Set<String> =
+        prefs.getStringSet(KEY_FIXED, emptySet()).orEmpty().toSet()
+
     private const val KEY_SCHEMA = "schema"
     private const val SEP = '|'
 
@@ -105,8 +115,18 @@ object ArmedStore {
         return unvotable
     }
 
-    fun write(prefs: SharedPreferences, armed: Map<String, Int>) {
+    fun write(
+        prefs: SharedPreferences, armed: Map<String, Int>,
+        holds: Set<String> = fixed(prefs), moving: Set<String> = motion(prefs),
+        extra: (SharedPreferences.Editor) -> Unit = {},
+    ) {
         val encoded = armed.mapTo(HashSet(armed.size)) { "${it.key}$SEP${it.value}" }
-        prefs.edit().putStringSet(KEY, encoded).apply()
+        // Commit the flags and votes together, including Clear and widget edits.
+        val editor = prefs.edit().putStringSet(KEY, encoded)
+            .putStringSet(KEY_FIXED, Hold165.retained(armed, holds))
+            .putStringSet(KEY_MOTION, Hold165.retained(armed, moving - holds))
+        if (armed.isEmpty()) PresetStore.clearActive(editor)
+        extra(editor)
+        editor.apply()
     }
 }

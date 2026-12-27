@@ -127,16 +127,6 @@
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- idle behaviour note -->
-            <TextView
-                android:id="@+id/idle_note"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="14dp"
-                android:textColor="@color/text_secondary"
-                android:textSize="11.5sp"
-                android:lineSpacingExtra="2dp" />
-
             <!-- hero: armed count + coverage -->
             <LinearLayout
                 android:layout_width="match_parent"
@@ -244,7 +234,7 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="@dimen/field_height"
-                android:layout_marginTop="16dp"
+                android:layout_marginTop="12dp"
                 android:orientation="horizontal"
                 android:gravity="center_vertical"
                 android:background="@drawable/bg_search"
@@ -287,6 +277,49 @@
                     android:background="?android:attr/selectableItemBackgroundBorderless"
                     android:contentDescription="@string/search_clear"
                     android:visibility="gone" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/app_tools"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/btn_presets"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_height="40dp"
+                    android:layout_marginEnd="10dp"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:gravity="center_vertical"
+                    android:paddingHorizontal="14dp"
+                    android:background="@drawable/bg_chip"
+                    android:drawableStart="@drawable/ic_presets"
+                    android:drawablePadding="7dp"
+                    android:drawableTint="@color/on_accent_container"
+                    android:textColor="@color/on_accent_container"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    android:text="@string/p_presets" />
+
+                <TextView
+                    android:id="@+id/btn_sort"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:gravity="center"
+                    android:paddingHorizontal="14dp"
+                    android:background="@drawable/bg_chip"
+                    android:drawableStart="@drawable/ic_sort"
+                    android:drawablePadding="7dp"
+                    android:drawableTint="@color/text_secondary"
+                    android:textColor="@color/text_primary"
+                    android:textStyle="bold"
+                    android:textSize="14sp"
+                    android:text="@string/p_sort" />
             </LinearLayout>
 
             <!-- filters -->

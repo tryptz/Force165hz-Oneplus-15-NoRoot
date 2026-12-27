@@ -217,22 +217,4 @@ class SettingsActivity : Activity() {
             }
             .show()
     }
-
-    private fun openUsageAccess() {
-        // The per-app page is the one worth landing on; not every build
-        // resolves it, so fall back to the list and then to saying so.
-        val direct = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
-            .setData(android.net.Uri.fromParts("package", packageName, null))
-        try {
-            startActivity(direct)
-            return
-        } catch (t: ActivityNotFoundException) {
-            // fall through to the undirected list
-        }
-        try {
-            startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-        } catch (t: ActivityNotFoundException) {
-            Toast.makeText(this, R.string.usage_no_screen, Toast.LENGTH_LONG).show()
-        }
-    }
 }

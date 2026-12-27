@@ -115,7 +115,10 @@ class ArmWidget : AppWidgetProvider() {
             }
 
             views.setOnClickPendingIntent(R.id.w_count_row, openApp(context))
-            views.setOnClickPendingIntent(R.id.w_arm_all, action(context, ACTION_ARM_ALL))
+            val arm = if (PresetStore.id(prefs) == null) action(context, ACTION_ARM_ALL)
+                else PendingIntent.getActivity(context, 165, Intent(context, ArmAllPrompt::class.java),
+                    PendingIntent.FLAG_IMMUTABLE)
+            views.setOnClickPendingIntent(R.id.w_arm_all, arm)
             views.setOnClickPendingIntent(R.id.w_clear, action(context, ACTION_CLEAR))
             manager.updateAppWidget(id, views)
         }
