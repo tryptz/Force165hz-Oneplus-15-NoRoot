@@ -9,8 +9,6 @@ Set a refresh rate for each app on your OnePlus. No root required.
 
 <p align="center">
   <img src="screenshot.png" width="320" alt="165 Armer app screenshot">
-  <br>
-  <img src="widget.png" width="320" alt="165 Armer home-screen widget">
 </p>
 
 **60 · 90 · 120 · 144 · 165 · 185 Hz**
@@ -54,3 +52,7 @@ Armer renews the hold when you return to the app. **Arm all** keeps manual holds
 | Accessibility | Notification shade and Quick Settings |
 
 Regular rates allow LTPO to slow down on still screens. Firmware limits and apps that block overlays can prevent a steady 165 Hz.
+
+<p align="center">
+  <img src="widget.png" width="320" alt="165 Armer home-screen widget">
+</p>
