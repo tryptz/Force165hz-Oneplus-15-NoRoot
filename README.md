@@ -9,6 +9,8 @@ Set a refresh rate for each app on your OnePlus. No root required.
 
 <p align="center">
   <img src="screenshot.png" width="320" alt="165 Armer app screenshot">
+  <br>
+  <img src="widget.png" width="320" alt="165 Armer home-screen widget">
 </p>
 
 **60 · 90 · 120 · 144 · 165 · 185 Hz**
