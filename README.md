@@ -49,6 +49,14 @@ Armer renews the hold when you return to the app. **Arm all** keeps manual holds
 
 Regular rates allow LTPO to slow down on still screens. Firmware limits and apps that block overlays can prevent a steady 165 Hz.
 
+## License
+
+Copyright (C) 2026 tryptz
+
+165 Armer is free software under the [GNU General Public License, version 3](LICENSE) (GPL-3.0-only). You can use, change and share it. If you share your own version, share its source code under the same license. It comes with no warranty.
+
+Some parts come from other projects. See [third-party notices](THIRD_PARTY_NOTICES.md).
+
 <p align="center">
   <img src="screenshot.png" width="320" alt="165 Armer app screenshot">
 </p>
