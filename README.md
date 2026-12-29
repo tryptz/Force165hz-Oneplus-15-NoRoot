@@ -7,6 +7,10 @@ Set a refresh rate for each app on your OnePlus. No root required.
 
 **[Download APK](https://github.com/tryptz/Force165hz-Oneplus-15-NoRoot/releases/latest/download/arm165.apk)** · [1.1.6 preview notes](release-notes/1.1.6.md) · [Changelog](CHANGELOG.md)
 
+<p align="center">
+  <img src="screenshot.png" width="320" alt="165 Armer app screenshot">
+</p>
+
 **60 · 90 · 120 · 144 · 165 · 185 Hz**
 
 Up to **165 Hz** on the OnePlus 15, 15R and Nord 6. Up to **185 Hz** on the OnePlus 16.
