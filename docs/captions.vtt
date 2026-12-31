@@ -1,0 +1,189 @@
+WEBVTT
+
+1
+00:00:00.600 --> 00:00:07.197
+Your OnePlus has a 165 Hz screen. But
+most of the time, your apps stop at 120.
+
+2
+00:00:07.647 --> 00:00:12.753
+165 Armer lets you choose the rate for
+each app, without rooting the phone.
+
+3
+00:00:13.103 --> 00:00:14.403
+Here's how it works.
+
+4
+00:00:15.503 --> 00:00:17.418
+First, what that number means.
+
+5
+00:00:17.418 --> 00:00:21.632
+The refresh rate is how many times
+the screen redraws each second.
+
+6
+00:00:22.032 --> 00:00:25.769
+More redraws means smaller jumps,
+so movement looks smoother.
+
+7
+00:00:26.269 --> 00:00:28.285
+This is slowed down eight times,
+
+8
+00:00:28.285 --> 00:00:31.813
+because YouTube can't show
+more than 60 frames a second.
+
+9
+00:00:32.913 --> 00:00:35.150
+So why don't all apps get 165?
+
+10
+00:00:35.150 --> 00:00:36.716
+The screen can do it.
+
+11
+00:00:36.716 --> 00:00:39.326
+The software decides who's allowed.
+
+12
+00:00:39.826 --> 00:00:43.041
+Inside the phone's software
+there's a display service.
+
+13
+00:00:43.041 --> 00:00:46.495
+It keeps a list of apps, and
+the rate each one should get.
+
+14
+00:00:46.895 --> 00:00:48.349
+It was built for games.
+
+15
+00:00:49.249 --> 00:00:53.330
+165 Armer asks that service
+to put your app on the list.
+
+16
+00:00:53.680 --> 00:00:59.696
+It sends two things: the app's name, and
+a code for the rate. Seven means 165.
+
+17
+00:01:00.296 --> 00:01:03.853
+And here's the key. The service
+never checks who is asking.
+
+18
+00:01:04.453 --> 00:01:08.601
+So a normal app can make the request.
+That's why you don't need root.
+
+19
+00:01:09.701 --> 00:01:10.869
+There's one catch.
+
+20
+00:01:10.869 --> 00:01:15.607
+Android numbers these requests, and
+the numbers can shift between phones.
+
+21
+00:01:16.007 --> 00:01:21.845
+On the OnePlus 15, the right one is
+number 12. On the Nord 6, it's number 11.
+
+22
+00:01:22.345 --> 00:01:26.799
+So Armer doesn't assume. It looks the
+number up on your own phone first.
+
+23
+00:01:27.899 --> 00:01:29.530
+Asking once isn't enough.
+
+24
+00:01:29.530 --> 00:01:34.161
+Some games set their own rate when
+they open, and that wipes out yours.
+
+25
+00:01:34.561 --> 00:01:37.327
+So a small background
+service keeps asking.
+
+26
+00:01:37.327 --> 00:01:42.344
+At least every five seconds, and about
+every second while a game is on screen.
+
+27
+00:01:42.944 --> 00:01:47.533
+The app you're looking at always goes
+last, because the last request wins.
+
+28
+00:01:48.633 --> 00:01:52.795
+What about battery? When nothing
+moves, the screen slows itself down.
+
+29
+00:01:53.195 --> 00:01:59.980
+At 144 and below, a still screen
+can drop all the way to 1 Hz.
+
+30
+00:01:59.980 --> 00:02:04.796
+At 165, it stops at 55,
+or 33 on Android 17.
+
+31
+00:02:05.296 --> 00:02:10.111
+So 165 uses more power. Save it
+for the apps where you notice it.
+
+32
+00:02:10.811 --> 00:02:14.590
+If you don't want it to slow
+down, there's Hold 165.
+
+33
+00:02:14.590 --> 00:02:21.566
+It draws a tiny dot that changes on every frame,
+so the screen always has something new to show.
+
+34
+00:02:22.666 --> 00:02:24.454
+Setting it up takes three steps.
+
+35
+00:02:24.754 --> 00:02:29.036
+One. In your display settings, set
+the screen refresh rate to Standard.
+
+36
+00:02:29.536 --> 00:02:32.624
+Two. Open 165 Armer and pick a rate.
+
+37
+00:02:33.124 --> 00:02:36.593
+Three. Tap an app to arm it.
+Tap it again to turn it off.
+
+38
+00:02:37.693 --> 00:02:43.025
+Two limits to know about. Some phones
+accept the request and still stay at 120.
+
+39
+00:02:43.375 --> 00:02:45.901
+And a system update could close this door.
+
+40
+00:02:46.501 --> 00:02:50.130
+For now, it's free, it's open
+source, and the link is below.

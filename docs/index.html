@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>165 Armer</title>
+<meta name="claude:search" content="Website for 165 Armer, an Android app that sets a refresh rate for each app on a OnePlus phone without root. Has a refresh rate demo to play with, an explainer video, setup steps, battery notes and download links. Red, black and white landing page.">
+<meta name="description" content="Set a refresh rate for each app on your OnePlus, up to 165 Hz, or 185 Hz on the OnePlus 16. No root required.">
+<meta property="og:title" content="165 Armer">
+<meta property="og:description" content="Set a refresh rate for each app on your OnePlus. No root required.">
+<link rel="icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Saira:wght@600;700&display=swap">
+<style>
+:root{--red:#ff3131;--ink:#120606;--paper:#fff;--soft:#ffe4e2;--mute:#5d4a4a}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px;scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);color-scheme:light;font:17px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:Saira,Inter,system-ui,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(36px,5vw,60px);font-weight:700;letter-spacing:-.02em}
+h2{font-size:clamp(30px,3.8vw,46px);font-weight:700;letter-spacing:-.015em}
+h3{font-size:22px;font-weight:600;line-height:1.2}
+p{margin:0;max-width:62ch}
+img,video{display:block;max-width:100%;height:auto}
+a{color:inherit;text-underline-offset:3px}
+a:focus-visible,button:focus-visible,summary:focus-visible,video:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+code{font:600 .92em ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.band{padding:clamp(48px,7vw,96px) max(5vw,16px)}
+.in{max-width:1180px;margin:auto}
+.red{background:var(--red)}.black{background:var(--ink);color:#fff}.soft{background:var(--soft)}
+
+.hero{padding-top:0;padding-bottom:0;overflow:hidden}
+nav{display:flex;flex-wrap:wrap;align-items:center;gap:4px 24px;padding-block:16px}
+nav a{display:flex;align-items:center;min-height:44px;font-weight:600;text-decoration:none}
+nav a:hover{text-decoration:underline}
+nav .home{margin-right:auto;font:700 22px Saira,Inter,sans-serif}
+.top{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);gap:clamp(24px,5vw,72px)}
+.say{padding-block:clamp(20px,4vw,56px) 40px;display:grid;gap:22px;align-content:center;justify-items:start}
+.say>p{font-size:19px;max-width:44ch}
+.go{display:flex;flex-wrap:wrap;gap:12px}
+.btn{display:inline-flex;align-items:center;min-height:52px;padding:0 24px;border-radius:26px;font-weight:600;text-decoration:none;background:var(--ink);color:#fff}
+.btn:hover{background:#3a1212}
+.btn.line{background:none;color:inherit;box-shadow:inset 0 0 0 2px currentColor}
+.btn.line:hover{background:#0000001a}
+.phone{align-self:end;height:clamp(380px,46vw,560px);overflow:hidden;padding:10px 10px 0;background:#0a0a0c;border-radius:44px 44px 0 0;max-width:340px;width:100%;justify-self:center}
+.phone img{border-radius:34px 34px 0 0;width:100%}
+
+.demo{background:var(--ink);color:#fff;margin-inline:calc(-1*max(5vw,16px));padding:26px max(5vw,16px) 30px}
+.pick{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.pick button{font:600 18px Saira,Inter,sans-serif;min-width:62px;min-height:44px;border:0;border-radius:22px;background:#382626;color:#fff;cursor:pointer}
+.pick button:hover{background:#573a3a}
+.pick button[aria-pressed=true]{background:var(--red);color:var(--ink)}
+.pick #run{margin-left:auto;padding:0 18px;font-family:inherit;font-size:16px;background:none;box-shadow:inset 0 0 0 2px #7d6767}
+#track{display:block;width:100%;height:96px;margin-block:14px 6px}
+#fact{max-width:none;color:#e6d5d5}
+
+.split{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:clamp(24px,5vw,72px);align-items:start}
+.stack{display:grid;gap:18px}
+video{width:100%;aspect-ratio:16/9;background:#1b1a1f;border-radius:16px}
+.how{display:grid;gap:0;margin:0;padding:0;list-style:none}
+.how li{padding-block:22px;border-top:2px solid var(--ink);display:grid;gap:8px}
+.how p{color:var(--mute)}
+.call{background:var(--ink);color:#fff;border-radius:12px;padding:14px 16px;font-size:15px}
+.call b{color:#ff8a8a}
+
+.steps{list-style:none;margin:36px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,3vw,40px);counter-reset:s}
+.steps li{display:grid;gap:10px;align-content:start;counter-increment:s}
+.steps img{border-radius:14px;width:100%;margin-top:6px}
+.steps li::before{content:counter(s);font:700 72px/1 Saira,Inter,sans-serif}
+
+.bars{display:grid;gap:22px;margin-top:36px}
+.bar{display:grid;grid-template-columns:minmax(0,210px) minmax(0,1fr);gap:8px 24px;align-items:center}
+.bar span{font-weight:600}
+.bar div{background:#ffffffa6;border-radius:8px}
+.bar i{display:flex;align-items:center;min-width:6px;height:56px;border-radius:8px;background:var(--ink);font:700 28px Saira,Inter,sans-serif;white-space:nowrap;color:var(--ink)}
+.bar i b{padding-left:calc(100% + 14px)}
+
+.feat{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px clamp(24px,5vw,72px);margin-top:36px}
+.feat div{display:grid;gap:6px;align-content:start}
+.feat p{color:#d9c8c8}
+.feat small{font-size:14px;color:#ff9c9c}
+figure{margin:44px 0 0}figure img{border-radius:18px;width:100%;max-width:760px}
+figcaption{margin-top:10px;font-size:15px;color:#d9c8c8}
+
+.models{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;margin-top:28px}
+.models .num{font-size:clamp(52px,8vw,108px);font-weight:700;white-space:nowrap}
+details{border-top:2px solid var(--ink)}details:last-child{border-bottom:2px solid var(--ink)}
+summary{cursor:pointer;font-weight:600;font-size:18px;padding-block:16px}
+details p{padding-bottom:20px;color:var(--mute)}
+.foot{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:center}
+footer p{margin-right:auto}
+footer a{display:inline-flex;align-items:center;min-height:44px}
+@media(max-width:820px){.split,.steps{grid-template-columns:minmax(0,1fr)}.steps li{grid-template-columns:56px minmax(0,1fr)}.steps li>*{grid-column:2}.steps li::before{grid-column:1;grid-row:span 3;font-size:56px}}
+@media(max-width:620px){.top,.feat,.models{grid-template-columns:minmax(0,1fr)}.phone{height:330px}.say{padding-bottom:8px}.bar{grid-template-columns:minmax(0,1fr)}nav .home{width:100%}nav{gap:0 20px}.pick #run{margin-left:0}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="band red hero"><div class="in">
+  <nav aria-label="Main">
+    <a class="home" href="#top" id="top">165 Armer</a>
+    <a href="#how">How it works</a><a href="#setup">Set up</a><a href="#battery">Battery</a><a href="https://github.com/tryptz/Force165hz-Oneplus-15-NoRoot">Source code</a>
+  </nav>
+  <div class="top">
+    <div class="say">
+      <h1>Set a refresh rate for each app on your OnePlus</h1>
+      <p>Your screen can run at 165 Hz, but most apps stop at 120. 165 Armer lets you pick the rate, app by app. No root.</p>
+      <div class="go">
+        <a class="btn" href="https://github.com/tryptz/Force165hz-Oneplus-15-NoRoot/releases/latest/download/arm165.apk">Download the APK</a>
+        <a class="btn line" href="#video">Watch the video</a>
+      </div>
+      <p style="font-size:16px">Free and open source. For the OnePlus 15, 15R, 16 and Nord 6.</p>
+    </div>
+    <div class="phone"><img src="app.webp" width="720" height="1484" alt="The 165 Armer app: a rate picker from 60 to 185 Hz above a list of apps, each with its own switch"></div>
+  </div>
+  </div>
+  <section class="demo" aria-label="Refresh rate demo"><div class="in">
+    <div class="pick" id="pick"><button id="run" type="button">Pause</button></div>
+    <canvas id="track" role="img" aria-label="A dot moving in steps. Higher refresh rates take smaller steps."></canvas>
+    <p id="fact" aria-live="polite">Pick a rate to see how far things jump between redraws.</p>
+  </div></section>
+</header>
+
+<main>
+<section class="band" id="video"><div class="in stack">
+  <h2>See how it works in three minutes</h2>
+  <video controls preload="metadata" playsinline poster="poster.jpg" width="1280" height="720">
+    <source src="how-it-works.mp4" type="video/mp4">
+    <track kind="captions" src="captions.vtt" srclang="en" label="English">
+  </video>
+</div></section>
+
+<section class="band soft" id="how"><div class="in split">
+  <div class="stack">
+    <h2>It asks the phone, and the phone says yes</h2>
+    <p>The screen is already fast enough. The phone’s software decides which apps get the speed. 165 Armer sends that software a request.</p>
+  </div>
+  <ol class="how">
+    <li><h3>The phone keeps a list</h3><p>A built-in display service stores which app gets which rate. It was made for games.</p></li>
+    <li><h3>Armer sends a request</h3><p>The request holds the app’s name and a code for the rate. Code 7 means 165 Hz.</p><div class="call"><code>requestGameRefreshRate(<b>"com.android.chrome"</b>, <b>7</b>)</code></div></li>
+    <li><h3>Nobody checks who is asking</h3><p>The service accepts this request from any normal app. That is why you don’t need root.</p></li>
+    <li><h3>Armer keeps asking</h3><p>Some games set their own rate and wipe out yours. A small background service repeats the request at least every 5 seconds, and about every second while a game is on screen.</p></li>
+  </ol>
+</div></section>
+
+<section class="band" id="setup"><div class="in">
+  <h2>Set it up in three steps</h2>
+  <ol class="steps">
+    <li><h3>Choose Standard</h3><p>In your phone’s settings, open Display, then Screen refresh rate, and choose Standard. It may say 60 Hz. Armed apps still go higher.</p><img src="standard.webp" width="1000" height="708" alt="OnePlus screen refresh rate settings with Standard selected"></li>
+    <li><h3>Pick a rate</h3><p>Open 165 Armer and choose a rate at the top: 60, 90, 120, 144, 165 or 185 Hz.</p><img src="pick.webp" width="1000" height="708" alt="The rate picker in 165 Armer with 165 selected"></li>
+    <li><h3>Tap an app</h3><p>Tapping an app arms it, which means it runs at your rate. Tap it again to turn it off. Tap its rate badge to give it a rate of its own.</p><img src="arm.webp" width="1000" height="708" alt="Apps in the list, each armed at 165 with its switch on"></li>
+  </ol>
+</div></section>
+
+<section class="band red" id="battery"><div class="in">
+  <h2>165 Hz rests higher, so it uses more battery</h2>
+  <p style="margin-top:14px">When nothing on the page moves, the screen slows itself down. This is how low it goes on a OnePlus 15.</p>
+  <div class="bars">
+    <div class="bar"><span>Set to 144 Hz or less</span><div><i style="width:.6%"><b>1 Hz</b></i></div></div>
+    <div class="bar"><span>Set to 165 Hz on Android 17</span><div><i style="width:20%"><b>33 Hz</b></i></div></div>
+    <div class="bar"><span>Set to 165 Hz on Android 16</span><div><i style="width:33.3%"><b>55 Hz</b></i></div></div>
+  </div>
+  <p style="margin-top:28px">Arm the apps where you notice the difference. Leave video apps off, or set them to 60 Hz, because video can stutter above its own frame rate.</p>
+</div></section>
+
+<section class="band black"><div class="in">
+  <h2>More you can do with it</h2>
+  <div class="feat">
+    <div><h3>Presets</h3><p>Save a group of apps with their rates, then switch the whole group on or off.</p></div>
+    <div><h3>Hold 165 Hz</h3><p>A tiny dot changes on every frame, which helps keep still pages at 165 Hz. Uses more battery.</p><small>Needs Usage access and Display over other apps</small></div>
+    <div><h3>165 Hz on motion</h3><p>Holds 165 Hz for a moment when something moves. Experimental.</p><small>Needs Usage access</small></div>
+    <div><h3>Lock screen, camera and shade</h3><p>Give each one its own rate, or leave it on Auto.</p><small>Camera needs Usage access, the shade needs Accessibility</small></div>
+    <div><h3>Floating Hz counter</h3><p>Shows the estimated refresh rate in any corner of the screen.</p><small>Needs Display over other apps</small></div>
+    <div><h3>Split view and floating windows</h3><p>Keeps the highest armed rate while two apps are on screen.</p><small>Needs Usage access</small></div>
+  </div>
+  <figure><img src="widget.webp" width="1100" height="470" alt="The home screen widget with Arm all, Clear and a rate picker" loading="lazy"><figcaption>The home screen widget arms or clears every app at once.</figcaption></figure>
+</div></section>
+
+<section class="band soft"><div class="in">
+  <h2>Which phones it works on</h2>
+  <div class="models">
+    <div><div class="num">165 Hz</div><p>OnePlus 15, OnePlus 15R and Nord 6</p></div>
+    <div><div class="num">185 Hz</div><p>OnePlus 16</p></div>
+  </div>
+</div></section>
+
+<section class="band"><div class="in split">
+  <h2>Good to know before you install</h2>
+  <div>
+    <details open><summary>Will it always reach 165 Hz?</summary><p>No. Some software versions accept the request and still stay at 120 Hz. Firmware limits and apps that set their own rate can also hold it back.</p></details>
+    <details><summary>Can a system update break it?</summary><p>Yes. It depends on a request that OnePlus could close in an update. If that happens, the app can’t change rates on that version.</p></details>
+    <details><summary>How do I check that it works?</summary><p>Turn on Show refresh rate in Developer options, or run the Smoothness test in the app’s settings. Settings also has a live log you can share in a bug report.</p></details>
+    <details><summary>Do my choices survive a restart?</summary><p>Yes. The app sends your saved rates again after the phone starts.</p></details>
+    <details><summary>Why does it need internet access?</summary><p>Only to check GitHub for a newer version.</p></details>
+  </div>
+</div></section>
+</main>
+
+<footer class="red band"><div class="in foot"><p><b>165 Armer</b> by tryptz. Free software under GPL-3.0, with no warranty.</p>
+  <a href="https://github.com/tryptz/Force165hz-Oneplus-15-NoRoot/releases/latest">Latest release</a>
+  <a href="https://github.com/tryptz/Force165hz-Oneplus-15-NoRoot/blob/master/CHANGELOG.md">Changelog</a>
+  <a href="https://github.com/tryptz/Force165hz-Oneplus-15-NoRoot/issues">Report a bug</a>
+</div></footer>
+
+<script>
+{
+  // The dot covers the same distance per second at every rate.
+  // Only the number of steps changes, and everything runs 8x slower than real life.
+  const RATES = [60, 90, 120, 144, 165, 185], SLOW = 8, SPEED = 260;
+  const cv = document.getElementById('track'), g = cv.getContext('2d');
+  const pick = document.getElementById('pick'), run = document.getElementById('run'), fact = document.getElementById('fact');
+  let hz = 60, time = 2, last = 0, playing = !matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+  function draw() {
+    const w = cv.clientWidth, h = cv.clientHeight, d = devicePixelRatio || 1;
+    if (cv.width !== Math.round(w * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
+    g.setTransform(d, 0, 0, d, 0, 0);
+    g.clearRect(0, 0, w, h);
+    const r = 24, span = w - 2 * r - 8, step = SLOW / hz * SPEED, n = Math.floor(time * hz / SLOW), lap = Math.floor(n * step / span);
+    for (let k = 7; k >= 0; k--) {
+      const u = (n - k) * step;
+      if (u < 0 || Math.floor(u / span) !== lap) continue;
+      g.globalAlpha = k ? .75 - k * .09 : 1;
+      g.beginPath(); g.arc(r + 4 + u % span, h / 2, r, 0, 7);
+      if (k) { g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); } else { g.fillStyle = '#ff3131'; g.fill(); }
+    }
+    g.globalAlpha = 1;
+  }
+  function tick(now) {
+    if (!playing) return;
+    if (last) time += Math.min(now - last, 100) / 1000;
+    last = now; draw(); requestAnimationFrame(tick);
+  }
+  function label() { run.textContent = playing ? 'Pause' : 'Play'; }
+  function choose(v) {
+    hz = v;
+    for (const b of pick.querySelectorAll('[data-hz]')) b.setAttribute('aria-pressed', +b.dataset.hz === v);
+    fact.textContent = `${v} Hz redraws every ${(1000 / v).toFixed(1)} milliseconds. Shown 8 times slower than real life.`;
+    draw();
+  }
+  for (const v of RATES) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.dataset.hz = v; b.textContent = v; b.setAttribute('aria-label', v + ' hertz');
+    b.onclick = () => choose(v);
+    pick.insertBefore(b, run);
+  }
+  run.onclick = () => { playing = !playing; last = 0; label(); if (playing) requestAnimationFrame(tick); };
+  const ro = new ResizeObserver(draw); ro.observe(cv);
+  label(); choose(60);
+  if (playing) requestAnimationFrame(tick);
+}
+</script>
+</body>
+</html>
